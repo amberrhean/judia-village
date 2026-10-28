@@ -72,8 +72,10 @@
     const pill = $('card-status');
     pill.className = 'status-pill status-' + v.status;
     pill.textContent = STATUS_TEXT[v.status](v) + (v.statusNote ? ' (' + v.statusNote + ')' : '');
-    $('card-thread').textContent = v.thread || '';
-    $('card-thread').hidden = !v.thread;
+    // the thread's name, unless it only repeats the villager's
+    const thread = v.thread && v.thread.toLowerCase() !== String(v.name).toLowerCase() ? v.thread : '';
+    $('card-thread').textContent = thread;
+    $('card-thread').hidden = !thread;
     $('card-doing').textContent = v.doing || 'Nothing written yet.';
     fillThreads($('card-more'), v.more || [], false);
     $('card-more-label').hidden = !(v.more && v.more.length);
@@ -136,7 +138,13 @@
     }
     if (cardDocked) { card.classList.remove('docked'); cardDocked = false; }
     const left = Math.max(12, Math.min(vw - w - 12, x - w / 2));
-    const top = above ? y - h - 16 : belowY + 16;
+    // keep clear of the title card and buttons along the top
+    const hudBottom = Math.max(0, ...Array.from(document.querySelectorAll('.title-card, .hud-right > button'))
+      .filter((el) => !el.hidden)
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.right > left && r.left < left + w)
+      .map((r) => r.bottom));
+    const top = Math.max(above ? y - h - 16 : belowY + 16, hudBottom + 10);
     card.classList.toggle('below', !above);
     card.style.transform = 'translate(' + Math.round(left) + 'px,' + Math.round(top) + 'px)';
     card.style.setProperty('--tail-x', Math.round(Math.max(24, Math.min(w - 24, x - left))) + 'px');
@@ -214,10 +222,10 @@
   }
 
   // The notice board: threads in the project that belong to no villager.
-  // null hides the button (no notes from the Chief yet).
+  // The button shows only while something is pinned up.
   function setBoard(threads) {
     const btn = $('board-btn');
-    btn.hidden = !threads;
+    btn.hidden = !threads || !threads.length;
     if (!threads) { if (!$('board').hidden) hideBoard(); return; }
     $('board-count').textContent = threads.length;
     btn.classList.toggle('has-waiting', threads.some((t) => t.state === 'waiting'));
