@@ -104,6 +104,20 @@ can be a normal PNG (no transparency needed).
 Trees, lamp posts, the bell, lanterns and the mauve "!" stay drawn in code
 for now. Say the word if you want art slots for those too.
 
+## Rooms inside the houses (optional) → `art/rooms/`
+
+| Room | File name | Size (pixels) |
+| --- | --- | --- |
+| Workshop | `workshop.png` | 2048 × 1536 |
+
+One picture of the whole room, seen from the front and a little above,
+with the doorway at the bottom middle. A person is 1/12 of the room's
+height, so paint the furniture to that scale (a standing person is about
+128 pixels tall at this size). The game keeps its own walls and furniture
+footprints for walking, so keep big pieces where they are in the
+placeholder room. A real room picture replaces the drawn room and its
+furniture.
+
 ## A shared style paragraph (draft)
 
 Paste this at the start of every prompt so the whole village matches.
@@ -143,4 +157,4 @@ For each character, add their look from the cast list in the main README
 3. Drag your PNG onto the page. Check the name matches exactly: all
    lowercase, words joined with hyphens, ending in `.png`.
 4. Scroll down and click **Commit changes**.
-5. Refresh the game. On GitHub Pages it can take a minute or two to update.
+5. Ask Claude to republish the private preview so the new art shows up.

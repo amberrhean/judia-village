@@ -21,7 +21,7 @@
       "name": "Chief of Staff",
       "house": "Town Hall",
       "does": "The coordinator",
-      "doesnt": "",
+      "doesnt": "Doesn't do the work itself; routes it to the right house.",
       "status": "working",
       "doing": "Keeping Amber's queue and routing asks",
       "link": "https://claude.ai/code/project/chan_01NwgaNn52Z6MvvZy8BJJtUU"
@@ -30,7 +30,7 @@
       "name": "Product Designer",
       "house": "Workshop",
       "does": "Printify builds and publishing",
-      "doesnt": "",
+      "doesnt": "Doesn't do photos, social posts, or pick prices alone.",
       "status": "working",
       "doing": "Embroidered couple sets + trinket tray mockups",
       "link": "https://claude.ai/artifact/XYncAh6E5z7mz7PzNA37gy"
@@ -39,7 +39,7 @@
       "name": "Designer Assistant",
       "house": "Sketch Cottage",
       "does": "Concept previews and the Idea Board",
-      "doesnt": "",
+      "doesnt": "Doesn't spend credits without Amber's yes, or publish products.",
       "status": "waiting",
       "doing": "Tray shapes + 4 throw designs",
       "link": "https://claude.ai/artifact/URtKGxHN4BPj5qwajLzSsn"
@@ -48,7 +48,7 @@
       "name": "Creative Director",
       "house": "Photo Studio",
       "does": "Photos, banners and social",
-      "doesnt": "",
+      "doesnt": "Doesn't build Printify products or change designs.",
       "status": "resting",
       "doing": "Product photos, print cards, packaging",
       "link": "https://claude.ai/artifact/CiR74KV2P1VxzmaRcqUgLd"
@@ -57,7 +57,7 @@
       "name": "Records Keeper",
       "house": "Records Office",
       "does": "Dashboard, prices and profit tracker",
-      "doesnt": "",
+      "doesnt": "Doesn't make decisions; only records Amber's.",
       "status": "resting",
       "doing": "Dashboard + profit tracker",
       "link": "https://claude.ai/artifact/PSvo4MdeZatgaWeKztNy75"
@@ -66,7 +66,7 @@
       "name": "Researcher",
       "house": "Library",
       "does": "Trends, prices and trademarks",
-      "doesnt": "",
+      "doesnt": "Doesn't add anything to the lineup; Amber picks.",
       "status": "working",
       "doing": "Throw research, gift trends, December verse ideas",
       "link": "https://claude.ai/artifact/8G1jZJH8pexqNCVoiRh5PK"
@@ -75,18 +75,18 @@
       "name": "Web Designer",
       "house": "Shopfront",
       "does": "The Shopify site",
-      "doesnt": "",
+      "doesnt": "Doesn't touch payments, domain, apps, or identity (Amber only).",
       "status": "resting",
       "doing": "Shopify site, new menu live behind password",
-      "link": "https://claude.ai/artifact/PSvo4MdeZatgaWeKztNy75"
+      "link": "https://shopjudia.com"
     },
     "operations-manager": {
       "name": "Operations Manager",
       "house": "Bank",
       "does": "LLC and licenses",
-      "doesnt": "",
+      "doesnt": "Doesn't handle Printify, samples, or products; business setup only.",
       "status": "waiting",
-      "doing": "LLC payment ($425 by Oct 31)",
+      "doing": "Business setup task waiting on you",
       "link": "https://claude.ai/code/project/chan_01NwgaNn52Z6MvvZy8BJJtUU"
     }
   }

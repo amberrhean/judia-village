@@ -1355,7 +1355,8 @@
     hairStyles: Object.keys(HAIR),
     cottage, openPlot, autoLook,
     characterSheet, building, fountain, tree, lamp, bellPost, exclaim, lantern, ground,
-    // exposed for the art guide pages
+    // drawing tools shared with rooms.js
+    kit: { Pix, mix, shade, rng, glyph, canvas, dome },
     _Pix: Pix
   };
 })();

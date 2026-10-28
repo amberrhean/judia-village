@@ -15,6 +15,7 @@
   };
 
   let handlers = {};
+  let aboutClosedAt = 0;
   let toastTimer = null;
   let cardDocked = false;
 
@@ -26,6 +27,7 @@
     $('meeting-btn').addEventListener('click', () => handlers.onMeeting && handlers.onMeeting());
     $('end-meeting').addEventListener('click', () => handlers.onMeeting && handlers.onMeeting());
     $('waiting-btn').addEventListener('click', () => handlers.onWaiting && handlers.onWaiting());
+    $('door-btn').addEventListener('click', () => handlers.onDoor && handlers.onDoor());
     $('about').addEventListener('click', (e) => { if (e.target === $('about')) hideAbout(); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !$('about').hidden) { e.preventDefault(); hideAbout(); }
@@ -39,10 +41,13 @@
   }
   function hideAbout() {
     $('about').hidden = true;
+    aboutClosedAt = Date.now();
     try { localStorage.setItem('judia-village-seen', '1'); } catch (e) { /* storage blocked: fine */ }
     handlers.onAboutClose && handlers.onAboutClose();
   }
   function aboutOpen() { return !$('about').hidden; }
+  // so the Esc that closes the help panel doesn't also walk Amber out of a room
+  function aboutJustClosed() { return Date.now() - aboutClosedAt < 250; }
   function firstVisit() {
     try { return !localStorage.getItem('judia-village-seen'); } catch (e) { return true; }
   }
@@ -52,7 +57,9 @@
     const card = $('card');
     $('card-name').textContent = v.name;
     $('card-role').textContent = v.does ? v.does + ' · ' + v.houseName : v.houseName;
-    $('card-doesnt').textContent = v.doesnt ? 'Doesn’t: ' + v.doesnt : '';
+    // "doesnt" can be written as a full sentence ("Doesn't do photos...") or just the list
+    const dn = String(v.doesnt || '').trim();
+    $('card-doesnt').textContent = !dn ? '' : /^doesn/i.test(dn) ? dn.charAt(0).toUpperCase() + dn.slice(1) : 'Doesn’t: ' + dn;
     $('card-doesnt').hidden = !v.doesnt;
     const pill = $('card-status');
     pill.className = 'status-pill status-' + v.status;
@@ -129,6 +136,17 @@
     b.classList.toggle('offscreen', !on);
     b.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translate(-50%, -100%)';
   }
+  // The "Enter Workshop" / "Back outside" button that appears by a door.
+  function placeDoorButton(x, y, label, show, key) {
+    const b = $('door-btn');
+    const on = show && x > -60 && x < window.innerWidth + 60 && y > 40 && y < window.innerHeight + 20;
+    if (!on) { if (!b.hidden) b.hidden = true; return; }
+    if (b.hidden) b.hidden = false;
+    if ($('door-label').textContent !== label) $('door-label').textContent = label;
+    if ($('door-key').textContent !== (key || '')) $('door-key').textContent = key || '';
+    b.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px) translate(-50%, -100%)';
+  }
+
   function setMeeting(active) {
     $('meeting-btn').textContent = active ? 'End meeting' : 'Call meeting';
     $('meeting-btn').setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -172,7 +190,7 @@
   }
 
   window.VillageUI = {
-    init, showAbout, hideAbout, aboutOpen, firstVisit,
+    init, showAbout, hideAbout, aboutOpen, aboutJustClosed, firstVisit, placeDoorButton,
     showCard, hideCard, cardOpen, placeCard,
     placeMeetingButton, setMeeting, setWaiting, setHint, setUpdated, toast, legendArt
   };

@@ -57,6 +57,14 @@ with its lantern lit) to see their card.
 - **Resting:** lingers in its yard and sometimes strolls to the fountain.
 - **Waiting on Amber:** stands by its door with a mauve **!** overhead.
 
+**Going inside:** walk up to a house door and press **E** (or tap the door
+on a phone). The screen fades and you're inside, walking with the same
+controls. Walk back out the door, or press **Esc**, to step outside in
+front of the same door. The **Workshop** is open now; the other seven
+rooms come next. Each room is drawn so a person is 1/12 of the room's
+height, and whoever works there stands at their workstation when the
+village has them working, and is out in the yard when it doesn't.
+
 **Meetings:** ring the bell next to the Town Hall (or press **Call
 meeting**) and everyone gathers around the fountain. Press it again to send
 them back.
@@ -74,7 +82,8 @@ All the words live in `village.json`. To change them on github.com:
    `"status": "resting"` to `"status": "waiting"`.
 4. Click **Commit changes**, then **Commit changes** again in the box that
    pops up.
-5. Refresh the game.
+5. Ask Claude to republish the private preview. The preview is a saved
+   copy, so changes on GitHub show up there after a republish.
 
 Rules that keep the file working:
 
@@ -84,6 +93,9 @@ Rules that keep the file working:
   check the file.
 - `link` is the web address the card opens. Paste the full address,
   starting with `https://`.
+- `doesnt` is what the villager does not do. Write it as a sentence
+  starting with "Doesn't", and the card shows it as written.
+- Keep money amounts and other private details out of this file.
 - `name` is what shows on the name tag, so you can give villagers real
   names later.
 - `updated` is plain text. Write any date you like.
@@ -156,6 +168,7 @@ name into the right folder and the game uses it instead of the placeholder.
 | `js/placeholders.js` | Draws the placeholder pixel art |
 | `js/game.js` | Walking, villagers, talking and meetings |
 | `js/ui.js` | The cards, help panel and buttons on top of the game |
+| `js/rooms.js` | The rooms inside the houses: drawings, furniture, walls and where the worker stands |
 | `art/` | Where real art goes, plus guide templates |
 
 ## How it's built (plain words)
@@ -167,19 +180,14 @@ name into the right folder and the game uses it instead of the placeholder.
   Playfair Display and Inter fonts from Google Fonts. Both are free.
 - **No paid tools or services**, and nothing to sign up for.
 - Opening `index.html` straight from your computer won't load
-  `village.json`, because browsers block that for safety. Use the web link
-  instead.
+  `village.json`, because browsers block that for safety. Use the private
+  preview link instead.
 
-## Getting a link (GitHub Pages)
+## Where it lives
 
-Not set up yet. This repository is private, and GitHub Pages on a private
-repository needs a paid GitHub plan. Even then, the game page itself would
-be public to anyone with the link. Only GitHub Enterprise can hide a Pages
-site. The choice:
+Amber's decision: **the repository stays private and the game is not
+hosted publicly.** Claude shares private preview links on claude.ai
+instead, which only Amber (and anyone she shares them with) can open.
 
-- **Make the repository public** (free): anyone could read the code and
-  `village.json`, so keep private notes out of that file.
-- **Keep it private and upgrade** to a paid GitHub plan: the code stays
-  hidden, but the game link is still public.
-
-Until Amber decides, Claude shares private preview links instead.
+Because `village.json` holds real links and work notes, keep money amounts
+and other private details out of it.

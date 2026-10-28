@@ -9,6 +9,7 @@
   const S = window.VILLAGE_SETTINGS;
   const P = window.Placeholders;
   const UI = window.VillageUI;
+  const ROOMS = window.VillageRooms || {};
   const DPR = Math.min(window.devicePixelRatio || 1, 3);
   const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let TOUCH = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -265,6 +266,123 @@
   }
 
   // =============================================================
+  // Walking rules for one area (the village, or a room inside a house):
+  // where people can stand, and routes around anything in the way.
+  // open: rectangles you can walk in. blockers: things in the way.
+  // =============================================================
+  class WalkArea {
+    constructor(open, blockers) {
+      this.open = open;
+      this.blockers = blockers;
+      this.gx = Math.min(...open.map((r) => r.x0));
+      this.gy = Math.min(...open.map((r) => r.y0));
+      this.cols = Math.ceil((Math.max(...open.map((r) => r.x1)) - this.gx) / CELL) + 1;
+      this.rows = Math.ceil((Math.max(...open.map((r) => r.y1)) - this.gy) / CELL) + 1;
+      this.walk = new Uint8Array(this.cols * this.rows);
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const [x, y] = this.center(c, r);
+          this.walk[r * this.cols + c] = this.canStand(x, y) ? 1 : 0;
+        }
+      }
+    }
+    center(c, r) { return [this.gx + c * CELL + CELL / 2, this.gy + r * CELL + CELL / 2]; }
+    cellOf(x, y) { return [Math.floor((x - this.gx) / CELL), Math.floor((y - this.gy) / CELL)]; }
+    isBlocked(x, y) {
+      if (!this.open.some((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)) return true;
+      for (const b of this.blockers) {
+        if (b.type === 'rect') { if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) return true; }
+        else { const dx = (x - b.x) / b.rx, dy = (y - b.y) / b.ry; if (dx * dx + dy * dy <= 1) return true; }
+      }
+      return false;
+    }
+    canStand(x, y) {
+      return !this.isBlocked(x, y) && !this.isBlocked(x - 9, y) && !this.isBlocked(x + 9, y) && !this.isBlocked(x, y - 5);
+    }
+    nearestOpenCell(c, r) {
+      c = clamp(c, 0, this.cols - 1); r = clamp(r, 0, this.rows - 1);
+      if (this.walk[r * this.cols + c]) return [c, r];
+      for (let rad = 1; rad < 20; rad++) {
+        let best = null, bd = Infinity;
+        for (let dr = -rad; dr <= rad; dr++) {
+          for (let dc = -rad; dc <= rad; dc++) {
+            if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
+            const cc = c + dc, rr = r + dr;
+            if (cc < 0 || rr < 0 || cc >= this.cols || rr >= this.rows || !this.walk[rr * this.cols + cc]) continue;
+            const d = dc * dc + dr * dr;
+            if (d < bd) { bd = d; best = [cc, rr]; }
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    }
+    lineClear(x0, y0, x1, y1) {
+      const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 6);
+      for (let i = 1; i <= n; i++) {
+        const t = i / n;
+        if (!this.canStand(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false;
+      }
+      return true;
+    }
+    // Find a walking route around things (A* search on a grid).
+    findPath(sx, sy, tx, ty) {
+      const cols = this.cols;
+      const start = this.nearestOpenCell(...this.cellOf(sx, sy));
+      const goal = this.nearestOpenCell(...this.cellOf(tx, ty));
+      if (!start || !goal) return null;
+      const endPoint = this.canStand(tx, ty) ? [tx, ty] : this.center(goal[0], goal[1]);
+      if (this.canStand(sx, sy) && this.lineClear(sx, sy, endPoint[0], endPoint[1])) return [endPoint];
+      const N = cols * this.rows;
+      const g = new Float32Array(N).fill(Infinity);
+      const from = new Int32Array(N).fill(-1);
+      const closed = new Uint8Array(N);
+      const si = start[1] * cols + start[0], gi = goal[1] * cols + goal[0];
+      const h = (i) => { const dc = Math.abs((i % cols) - goal[0]), dr = Math.abs(Math.floor(i / cols) - goal[1]); return Math.max(dc, dr) + 0.414 * Math.min(dc, dr); };
+      const heap = [];
+      const push = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+      const pop = () => { const top = heap[0]; const last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+      g[si] = 0; push(si, h(si));
+      const dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+      let found = false;
+      while (heap.length) {
+        const [, i] = pop();
+        if (closed[i]) continue;
+        if (i === gi) { found = true; break; }
+        closed[i] = 1;
+        const c = i % cols, r = Math.floor(i / cols);
+        for (const [dc, dr, cost] of dirs) {
+          const nc = c + dc, nr = r + dr;
+          if (nc < 0 || nr < 0 || nc >= cols || nr >= this.rows) continue;
+          const ni = nr * cols + nc;
+          if (!this.walk[ni] || closed[ni]) continue;
+          if (dc && dr && (!this.walk[r * cols + nc] || !this.walk[nr * cols + c])) continue;
+          const ng = g[i] + cost;
+          if (ng < g[ni]) { g[ni] = ng; from[ni] = i; push(ni, ng + h(ni)); }
+        }
+      }
+      if (!found) return null;
+      const cells = [];
+      for (let i = gi; i !== -1; i = from[i]) cells.push(this.center(i % cols, Math.floor(i / cols)));
+      cells.reverse();
+      cells[cells.length - 1] = endPoint;
+      // smooth the route: skip corners when there's a clear straight line
+      const out = [];
+      let cx = sx, cy = sy, k = 0;
+      while (k < cells.length) {
+        let far = k;
+        for (let j = cells.length - 1; j > k; j--) {
+          if (this.lineClear(cx, cy, cells[j][0], cells[j][1])) { far = j; break; }
+        }
+        out.push(cells[far]);
+        [cx, cy] = cells[far];
+        k = far + 1;
+      }
+      return out;
+    }
+  }
+
+  // =============================================================
   // The scene: everything in the village.
   // =============================================================
   class VillageScene extends Phaser.Scene {
@@ -306,6 +424,7 @@
         this.load.image('art-char-' + h.id, ART.character(slugOf(h.id)));
         if (h.plot != null) this.load.image('art-plot-' + (h.plot + 1), ART.building(slugOf(h.raw.house || h.id + '-house')));
       });
+      Object.keys(ROOMS).forEach((id) => this.load.image('art-room-' + id, 'art/rooms/' + id + '.png'));
       this.load.image('art-fountain', ART.fountain);
       this.load.image('art-ground', ART.ground);
     }
@@ -359,6 +478,10 @@
     create() {
       const W = S.world.width, H = S.world.height;
       this.meeting = false;
+      this.rooms = {};          // rooms built so far, by house id
+      this.room = null;         // the room Amber is in (null = outside)
+      this.transitioning = false;
+      this.pendingEnter = null; // a house Amber is walking to, to go inside
 
       // ----- shared placeholder textures -----
       const ex = P.exclaim(); this.addSheet('ph-exclaim', ex.canvas, ex.frameWidth, ex.frameHeight, 1, 1, true);
@@ -429,7 +552,7 @@
       this.bell = this.add.sprite(B.x, B.y, 'ph-bell', 0).setOrigin(0.5, 1).setScale(2).setDepth(B.y);
       this.blockers.push({ type: 'rect', x0: B.x - 22, y0: B.y - 10, x1: B.x + 22, y1: B.y + 2 });
 
-      this.buildGrid();
+      this.villageWalk = new WalkArea([{ x0: 14, y0: 24, x1: W - 14, y1: H - 10 }], this.blockers);
 
       // ----- people -----
       const updated = this.village.updated || '';
@@ -483,7 +606,7 @@
       UI.setWaiting(this.villagers.filter((v) => v.status === 'waiting').length);
 
       if (!this.villageOk) {
-        UI.toast('Couldn’t read village.json, so everyone is shown as resting. Open the village from its web link rather than from the file on your computer.', 7000);
+        UI.toast('Couldn’t read village.json, so everyone is shown as resting. Open the village from its preview link rather than from the file on your computer.', 7000);
       }
 
       this.setupInput();
@@ -585,112 +708,11 @@
       return c;
     }
 
-    // ---------- walking rules ----------
-    isBlocked(x, y) {
-      const W = S.world.width, H = S.world.height;
-      if (x < 14 || x > W - 14 || y < 24 || y > H - 10) return true;
-      for (const b of this.blockers) {
-        if (b.type === 'rect') { if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) return true; }
-        else { const dx = (x - b.x) / b.rx, dy = (y - b.y) / b.ry; if (dx * dx + dy * dy <= 1) return true; }
-      }
-      return false;
-    }
-    canStand(x, y) {
-      return !this.isBlocked(x, y) && !this.isBlocked(x - 9, y) && !this.isBlocked(x + 9, y) && !this.isBlocked(x, y - 5);
-    }
-    buildGrid() {
-      this.cols = Math.ceil(S.world.width / CELL);
-      this.rows = Math.ceil(S.world.height / CELL);
-      this.walk = new Uint8Array(this.cols * this.rows);
-      for (let r = 0; r < this.rows; r++) {
-        for (let c = 0; c < this.cols; c++) {
-          const x = c * CELL + CELL / 2, y = r * CELL + CELL / 2;
-          this.walk[r * this.cols + c] = this.canStand(x, y) ? 1 : 0;
-        }
-      }
-    }
-    nearestOpenCell(c, r) {
-      c = clamp(c, 0, this.cols - 1); r = clamp(r, 0, this.rows - 1);
-      if (this.walk[r * this.cols + c]) return [c, r];
-      for (let rad = 1; rad < 20; rad++) {
-        let best = null, bd = Infinity;
-        for (let dr = -rad; dr <= rad; dr++) {
-          for (let dc = -rad; dc <= rad; dc++) {
-            if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
-            const cc = c + dc, rr = r + dr;
-            if (cc < 0 || rr < 0 || cc >= this.cols || rr >= this.rows || !this.walk[rr * this.cols + cc]) continue;
-            const d = dc * dc + dr * dr;
-            if (d < bd) { bd = d; best = [cc, rr]; }
-          }
-        }
-        if (best) return best;
-      }
-      return null;
-    }
-    lineClear(x0, y0, x1, y1) {
-      const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 6);
-      for (let i = 1; i <= n; i++) {
-        const t = i / n;
-        if (!this.canStand(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false;
-      }
-      return true;
-    }
-    // Find a walking route around buildings (A* search on a grid).
-    findPath(sx, sy, tx, ty) {
-      const cols = this.cols;
-      const start = this.nearestOpenCell(Math.floor(sx / CELL), Math.floor(sy / CELL));
-      const goal = this.nearestOpenCell(Math.floor(tx / CELL), Math.floor(ty / CELL));
-      if (!start || !goal) return null;
-      const exactEnd = this.canStand(tx, ty);
-      const endPoint = exactEnd ? [tx, ty] : [goal[0] * CELL + CELL / 2, goal[1] * CELL + CELL / 2];
-      if (this.canStand(sx, sy) && this.lineClear(sx, sy, endPoint[0], endPoint[1])) return [endPoint];
-      const N = cols * this.rows;
-      const g = new Float32Array(N).fill(Infinity);
-      const from = new Int32Array(N).fill(-1);
-      const closed = new Uint8Array(N);
-      const si = start[1] * cols + start[0], gi = goal[1] * cols + goal[0];
-      const h = (i) => { const dc = Math.abs((i % cols) - goal[0]), dr = Math.abs(Math.floor(i / cols) - goal[1]); return Math.max(dc, dr) + 0.414 * Math.min(dc, dr); };
-      const heap = [];
-      const push = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
-      const pop = () => { const top = heap[0]; const last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
-      g[si] = 0; push(si, h(si));
-      const dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
-      let found = false;
-      while (heap.length) {
-        const [, i] = pop();
-        if (closed[i]) continue;
-        if (i === gi) { found = true; break; }
-        closed[i] = 1;
-        const c = i % cols, r = Math.floor(i / cols);
-        for (const [dc, dr, cost] of dirs) {
-          const nc = c + dc, nr = r + dr;
-          if (nc < 0 || nr < 0 || nc >= cols || nr >= this.rows) continue;
-          const ni = nr * cols + nc;
-          if (!this.walk[ni] || closed[ni]) continue;
-          if (dc && dr && (!this.walk[r * cols + nc] || !this.walk[nr * cols + c])) continue;
-          const ng = g[i] + cost;
-          if (ng < g[ni]) { g[ni] = ng; from[ni] = i; push(ni, ng + h(ni)); }
-        }
-      }
-      if (!found) return null;
-      const cells = [];
-      for (let i = gi; i !== -1; i = from[i]) cells.push([(i % cols) * CELL + CELL / 2, Math.floor(i / cols) * CELL + CELL / 2]);
-      cells.reverse();
-      cells[cells.length - 1] = endPoint;
-      // smooth the route: skip corners when there's a clear straight line
-      const out = [];
-      let cx = sx, cy = sy, k = 0;
-      while (k < cells.length) {
-        let far = k;
-        for (let j = cells.length - 1; j > k; j--) {
-          if (this.lineClear(cx, cy, cells[j][0], cells[j][1])) { far = j; break; }
-        }
-        out.push(cells[far]);
-        [cx, cy] = cells[far];
-        k = far + 1;
-      }
-      return out;
-    }
+    // ---------- walking rules (see WalkArea) ----------
+    // Villagers always walk in the village; Amber walks wherever she is.
+    canStand(x, y) { return this.villageWalk.canStand(x, y); }
+    findPath(sx, sy, tx, ty) { return this.villageWalk.findPath(sx, sy, tx, ty); }
+    walkArea() { return this.room ? this.room.walk : this.villageWalk; }
 
     randomYardSpot(house) {
       const y = house.yard;
@@ -727,12 +749,25 @@
 
     // ---------- talking ----------
     targetAt(px, py) {
+      if (this.room) {
+        const R = this.room, rs = R.workerSprite;
+        return rs && rs.visible && Math.hypot(rs.x - px, rs.y - py) < 150 ? R.worker : null;
+      }
       let best = null, bd = TALK_RANGE;
       [...this.villagers, ...this.residents].forEach((v) => {
         const d = v.inside ? Math.hypot(v.house.door.x - px, v.house.door.y - py) : Math.hypot(v.x - px, v.y - py);
         if (d < bd) { bd = d; best = v; }
       });
       return best;
+    }
+    // How far Amber is from someone she might talk to.
+    distTo(v) {
+      const p = this.player;
+      if (this.room) {
+        const rs = this.room.workerSprite;
+        return rs && rs.visible && this.room.worker === v ? Math.hypot(rs.x - p.x, rs.y - p.y) : Infinity;
+      }
+      return v.inside ? Math.hypot(v.house.door.x - p.x, v.house.door.y - p.y) : Math.hypot(v.x - p.x, v.y - p.y);
     }
     nearBell(px, py) { return Math.hypot(S.bell.x - px, S.bell.y + 10 - py) < 70; }
 
@@ -777,13 +812,32 @@
         else if (this.nearBell(this.player.x, this.player.y)) this.toggleMeeting();
         else UI.toast('Walk up close to a villager, then press T.', 2200);
       });
-      kb.on('keydown-ESC', () => { if (UI.cardOpen()) this.closeCard(); });
+      kb.on('keydown-ESC', () => {
+        if (UI.aboutOpen() || UI.aboutJustClosed()) return;
+        if (UI.cardOpen()) this.closeCard();
+        else if (this.room) this.leaveRoom();
+      });
+      kb.on('keydown-E', () => {
+        if (UI.aboutOpen() || this.transitioning) return;
+        TOUCH = false;
+        if (this.room) {
+          if (this.nearInsideDoor()) this.leaveRoom();
+          else UI.toast('Walk to the door, or press Esc, to go back outside.', 2200);
+          return;
+        }
+        const h = this.doorNear(this.player.x, this.player.y);
+        if (h && ROOMS[h.id]) this.enterRoom(h);
+        else if (h) UI.toast('The ' + h.name + ' isn\u2019t open inside yet. The Workshop is.', 2600);
+        else UI.toast('Walk up to a door, then press E.', 2200);
+      });
 
       this.input.on('pointerdown', (pointer) => {
         if (UI.aboutOpen()) return;
         if (pointer.wasTouch) TOUCH = true;
+        if (this.transitioning) return;
         const pt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
         const wx = pt.x, wy = pt.y;
+        if (this.room) { this.roomPointer(wx, wy); return; }
         // a villager?
         let hit = null, hitDepth = -Infinity;
         this.villagers.forEach((v) => {
@@ -794,6 +848,9 @@
         if (hit) { this.openCard(hit, false); return; }
         // the bell?
         if (wx > S.bell.x - 26 && wx < S.bell.x + 26 && wy > S.bell.y - 82 && wy < S.bell.y + 6) { this.toggleMeeting(); return; }
+        // a door you can go inside?
+        const doorHouse = Object.values(this.houses).find((h) => ROOMS[h.id] && Math.abs(wx - h.door.x) < 30 && wy > h.b.y - 62 && wy < h.b.y + 34);
+        if (doorHouse) { this.closeCard(); this.goInside(doorHouse); return; }
         // a building?
         const house = Object.values(this.houses).find((h) => {
           const b = h.b;
@@ -802,12 +859,140 @@
         const who = house && (house.worker || house.resident);
         if (who) { this.openCard(who, false); return; }
         this.closeCard();
+        this.pendingEnter = null;
         const plot = this.plotSpots.find((sp) => wx > sp.x0 && wx < sp.x1 && wy > sp.y0 && wy < sp.y1);
         if (plot) UI.toast('Open plot ' + plot.n + '. Add a villager to village.json and they\u2019ll move in here.', 3600);
         const tx = house ? house.door.x : wx, ty = house ? house.door.y + 10 : wy;
         const path = this.findPath(this.player.x, this.player.y, tx, ty);
         if (path) { this.player.path = path; this.tapMarker(path[path.length - 1][0], path[path.length - 1][1]); }
       });
+    }
+
+    // ---------- going inside ----------
+    doorNear(px, py) {
+      return Object.values(this.houses).find((h) => Math.hypot(px - h.door.x, py - (h.door.y + 6)) < 56) || null;
+    }
+    nearInsideDoor() {
+      const R = this.room;
+      return !!R && Math.hypot(this.player.x - (R.ox + R.def.door.x), this.player.y - (R.oy + R.def.door.y)) < 90;
+    }
+    // Walk to a door, then go in. If Amber is already there, go straight in.
+    goInside(h) {
+      const p = this.player;
+      if (Math.hypot(p.x - h.door.x, p.y - (h.door.y + 6)) < 56) { this.enterRoom(h); return; }
+      const path = this.villageWalk.findPath(p.x, p.y, h.door.x, h.door.y + 10);
+      if (path) { p.path = path; this.pendingEnter = h; }
+    }
+
+    // Build a room the first time someone walks in. Rooms sit off to the
+    // side of the village map, where the village camera never looks.
+    getRoom(house) {
+      if (this.rooms[house.id]) return this.rooms[house.id];
+      const def = ROOMS[house.id];
+      const n = Object.keys(this.rooms).length;
+      const ox = S.world.width + 600 + n * (def.w + 600), oy = 0;
+      const artKey = 'art-room-' + house.id;
+      if (this.has(artKey)) {
+        const img = this.textures.get(artKey).getSourceImage();
+        this.add.image(ox, oy, artKey).setOrigin(0).setScale(def.w / img.width).setDepth(-9000);
+      } else {
+        const bg = def.background();
+        this.addSheet('room-bg-' + house.id, bg, bg.width, bg.height, 1, 1, true);
+        this.add.image(ox, oy, 'room-bg-' + house.id, 0).setOrigin(0).setScale(def.w / bg.width).setDepth(-9000);
+        def.props.forEach((pr) => {
+          const d = pr.draw();
+          const key = 'room-' + house.id + '-' + pr.key;
+          this.addSheet(key, d.canvas, d.w, d.h, 1, 1, true);
+          this.add.image(ox + pr.x, oy + pr.y, key, 0).setOrigin(0.5, 1).setScale(2).setDepth(oy + pr.y);
+        });
+        (def.glows || []).forEach((gl) => {
+          this.add.image(ox + gl.x, oy + gl.y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setScale(gl.s).setAlpha(0.8).setDepth(oy + 900);
+        });
+      }
+      const off = (r) => ({ x0: ox + r.x0, y0: oy + r.y0, x1: ox + r.x1, y1: oy + r.y1 });
+      const walk = new WalkArea(def.open.map(off), def.blockers.map((b) => Object.assign({ type: 'rect' }, off(b))));
+      // the villager who works here, at their workstation
+      const worker = this.villagers.find((v) => v.house === house) || null;
+      let workerSprite = null, workerTag = null;
+      if (worker) {
+        const L = worker.look;
+        workerSprite = this.add.sprite(ox + def.worker.x, oy + def.worker.y, L.key, ROW[def.worker.face] * 3 + 1)
+          .setOrigin(0.5, L.originY).setScale(L.scale).setDepth(oy + def.worker.y);
+        workerTag = this.makeTag(worker.info.name, { fill: 0xFBF5EA, stroke: 0x2B2129, color: '#2B2129' });
+        workerTag.setScale(1 / this.baseZoom).setDepth(20000);
+      }
+      const room = { house, def, ox, oy, w: def.w, h: def.h, walk, worker, workerSprite, workerTag, idle: 3 };
+      this.rooms[house.id] = room;
+      return room;
+    }
+
+    // The worker is at their workstation only while the village has them working inside.
+    updateRoomWorker(dt) {
+      const R = this.room;
+      if (!R || !R.workerSprite) return;
+      const here = R.house.worker === R.worker;
+      R.workerSprite.setVisible(here);
+      R.workerTag.setVisible(here);
+      if (!here) return;
+      R.idle -= dt;
+      if (R.idle <= 0 && this.cardTarget !== R.worker) {
+        R.idle = rand(2.5, 5.5);
+        const dir = Math.random() < 0.6 ? R.def.worker.face : (Math.random() < 0.5 ? 'left' : 'right');
+        R.workerSprite.setFrame(ROW[dir] * 3 + 1);
+      }
+      R.workerTag.setPosition(Math.round(R.workerSprite.x), Math.round(R.workerSprite.y - R.workerSprite.displayHeight * R.worker.look.originY - 12));
+    }
+
+    enterRoom(house) {
+      if (this.transitioning || this.room || !ROOMS[house.id]) return;
+      this.closeCard();
+      this.pendingEnter = null;
+      this.transitioning = true;
+      const p = this.player, cam = this.cameras.main;
+      p.path = null; p.stopAnim();
+      cam.fadeOut(REDUCED ? 1 : 240, 18, 13, 16);
+      cam.once('camerafadeoutcomplete', () => {
+        const R = this.getRoom(house);
+        this.room = R;
+        p.x = R.ox + R.def.spawn.x; p.y = R.oy + R.def.spawn.y;
+        p.face('up'); p.sync();
+        cam.setBackgroundColor('#1E1719');
+        this.applyCameraBounds();
+        cam.centerOn(p.x, p.y);
+        this.updateRoomWorker(0);
+        cam.fadeIn(REDUCED ? 1 : 320, 18, 13, 16);
+        this.transitioning = false;
+      });
+    }
+
+    leaveRoom() {
+      if (this.transitioning || !this.room) return;
+      this.closeCard();
+      this.transitioning = true;
+      const p = this.player, cam = this.cameras.main, house = this.room.house;
+      p.path = null; p.stopAnim();
+      cam.fadeOut(REDUCED ? 1 : 240, 18, 13, 16);
+      cam.once('camerafadeoutcomplete', () => {
+        this.room = null;
+        p.x = house.door.x; p.y = house.door.y + 22;
+        p.face('down'); p.sync();
+        cam.setBackgroundColor('#A9BC88');
+        this.applyCameraBounds();
+        cam.centerOn(p.x, p.y);
+        cam.fadeIn(REDUCED ? 1 : 320, 18, 13, 16);
+        this.transitioning = false;
+      });
+    }
+
+    // Tapping inside a room: the worker, the doorway, or the floor.
+    roomPointer(wx, wy) {
+      const R = this.room, rs = R.workerSprite, p = this.player;
+      if (rs && rs.visible && Math.abs(wx - rs.x) < 30 && wy > rs.y - 74 && wy < rs.y + 10) { this.openCard(R.worker, false); return; }
+      this.closeCard();
+      const dx = R.ox + R.def.door.x, dy = R.oy + R.def.door.y;
+      const target = Math.abs(wx - dx) < 60 && wy > dy - 36 ? [dx, R.oy + R.h - 6] : [wx, wy];
+      const path = R.walk.findPath(p.x, p.y, target[0], target[1]);
+      if (path) { p.path = path; this.tapMarker(path[path.length - 1][0], path[path.length - 1][1]); }
     }
 
     tapMarker(x, y) {
@@ -820,7 +1005,6 @@
     // ---------- camera ----------
     setupCamera() {
       const cam = this.cameras.main;
-      cam.setBounds(0, 0, S.world.width, S.world.height);
       cam.setRoundPixels(true);
       this.layout();
       cam.startFollow(this.player.sprite, true, REDUCED ? 1 : 0.14, REDUCED ? 1 : 0.14, 0, 20);
@@ -834,6 +1018,17 @@
       cam.setSize(this.scale.width, this.scale.height);
       cam.setZoom(DPR * z);
       (this.tags || []).forEach((t) => t.setScale(1 / z));
+      this.applyCameraBounds();
+    }
+
+    // Keep the camera on the village (or the room). When the screen is
+    // bigger than the room, the room sits in the middle.
+    applyCameraBounds() {
+      const cam = this.cameras.main;
+      const r = this.room ? { x: this.room.ox, y: this.room.oy, w: this.room.w, h: this.room.h } : { x: 0, y: 0, w: S.world.width, h: S.world.height };
+      const vw = cam.width / cam.zoom, vh = cam.height / cam.zoom;
+      const bw = Math.max(r.w, vw), bh = Math.max(r.h, vh);
+      cam.setBounds(r.x - (bw - r.w) / 2, r.y - (bh - r.h) / 2, bw, bh);
     }
 
     // Convert a village position to a screen position (in CSS pixels).
@@ -848,13 +1043,28 @@
       const v = this.cardTarget;
       if (v && UI.cardOpen()) {
         let ax, ay, by;
-        if (v.inside) { ax = v.house.door.x; ay = v.house.b.y - v.house.b.h * 0.55; by = v.house.b.y + 8; }
+        const rs = this.room && this.room.worker === v && this.room.workerSprite && this.room.workerSprite.visible ? this.room.workerSprite : null;
+        if (rs) { ax = rs.x; ay = rs.y - 72; by = rs.y + 24; }
+        else if (v.inside) { ax = v.house.door.x; ay = v.house.b.y - v.house.b.h * 0.55; by = v.house.b.y + 8; }
         else { ax = v.x; ay = v.y - v.height - (v.status === 'waiting' ? 30 : 4); by = v.y + 30; }
         const s = this.toScreen(ax, ay), sb = this.toScreen(ax, by);
         UI.placeCard(s.x, s.y, sb.y);
       }
       const bs = this.toScreen(S.bell.x, S.bell.y - 84);
-      UI.placeMeetingButton(bs.x, bs.y, true);
+      UI.placeMeetingButton(bs.x, bs.y, !this.room);
+      // "Enter Workshop" by a door outside, "Back outside" by the door inside
+      const p = this.player;
+      if (this.transitioning) UI.placeDoorButton(0, 0, '', false);
+      else if (this.room) {
+        const R = this.room;
+        const ds = this.toScreen(R.ox + R.def.door.x + 112, R.oy + R.def.door.y - 6);
+        UI.placeDoorButton(ds.x, ds.y, 'Back outside', this.nearInsideDoor(), 'Esc');
+      } else {
+        const h = this.doorNear(p.x, p.y);
+        const open = h && ROOMS[h.id];
+        const ds = open ? this.toScreen(h.door.x, h.b.y - 66) : { x: 0, y: 0 };
+        UI.placeDoorButton(ds.x, ds.y, open ? 'Enter ' + h.name : '', !!open, 'E');
+      }
     }
 
     update(time, deltaMs) {
@@ -862,20 +1072,22 @@
       const p = this.player;
       const k = this.keys, a = this.wasd;
       let mx = 0, my = 0;
-      if (!UI.aboutOpen()) {
+      if (!UI.aboutOpen() && !this.transitioning) {
         if (k.left.isDown || a.A.isDown) mx -= 1;
         if (k.right.isDown || a.D.isDown) mx += 1;
         if (k.up.isDown || a.W.isDown) my -= 1;
         if (k.down.isDown || a.S.isDown) my += 1;
       }
+      const A = this.walkArea();
       if (mx || my) {
         TOUCH = false;
         p.path = null;
+        this.pendingEnter = null;
         const len = Math.hypot(mx, my);
         const step = S.playerSpeed * dt;
         const nx = p.x + (mx / len) * step, ny = p.y + (my / len) * step;
-        if (this.canStand(nx, p.y)) p.x = nx;
-        if (this.canStand(p.x, ny)) p.y = ny;
+        if (A.canStand(nx, p.y)) p.x = nx;
+        if (A.canStand(p.x, ny)) p.y = ny;
         p.walkAnim(dirFrom(mx, my, p.facing));
       } else if (p.path) {
         p.followPath(dt, S.playerSpeed);
@@ -884,20 +1096,41 @@
       }
       p.sync();
 
+      // arrived at a door Amber tapped: go in
+      if (this.pendingEnter && !p.path && !this.transitioning) {
+        const h = this.pendingEnter;
+        this.pendingEnter = null;
+        if (Math.hypot(p.x - h.door.x, p.y - (h.door.y + 6)) < 60) this.enterRoom(h);
+      }
+      // walked out through a room's door: back outside
+      if (this.room && !this.transitioning) {
+        const R = this.room;
+        if (p.y > R.oy + R.def.door.y && Math.abs(p.x - (R.ox + R.def.door.x)) < 60) this.leaveRoom();
+        else this.updateRoomWorker(dt);
+      }
+
       this.villagers.forEach((v) => v.update(dt));
 
       // close a card when you walk away from the villager you were talking to
       if (this.cardTarget && this.cardNear) {
-        const t = this.cardTarget;
-        const d = t.inside ? Math.hypot(t.house.door.x - p.x, t.house.door.y - p.y) : Math.hypot(t.x - p.x, t.y - p.y);
-        if (d > TALK_RANGE * 2.2) this.closeCard();
+        if (this.distTo(this.cardTarget) > (this.room ? 320 : TALK_RANGE * 2.2)) this.closeCard();
       }
 
       // the hint at the bottom of the screen
-      if (TOUCH) UI.setHint('Tap the ground to walk. Tap a villager to talk.');
-      else {
+      const roomName = this.room ? this.room.def.name : '';
+      const door = this.room ? null : this.doorNear(p.x, p.y);
+      const openDoor = door && ROOMS[door.id] ? door : null;
+      if (TOUCH) {
+        if (this.room) UI.setHint('Tap to walk. Tap the doorway to leave.');
+        else if (openDoor) UI.setHint('Tap the door to go inside.');
+        else UI.setHint('Tap the ground to walk. Tap a villager to talk.');
+      } else {
         const v = this.targetAt(p.x, p.y);
         if (UI.cardOpen()) UI.setHint('Press T or Esc to close the card.');
+        else if (this.room && v) UI.setHint('Press T to talk to ' + v.info.name + '.');
+        else if (this.room && this.nearInsideDoor()) UI.setHint('Press E or Esc to go back outside.');
+        else if (this.room) UI.setHint('You\u2019re in the ' + roomName + '. Walk out the door or press Esc to leave.');
+        else if (openDoor) UI.setHint('Press E to enter the ' + openDoor.name + '.');
         else if (v && v.retired) UI.setHint('Press T to read about ' + v.info.name + ' (retired).');
         else if (v) UI.setHint(v.inside ? 'Press T to check on ' + v.info.name + ', working inside.' : 'Press T to talk to ' + v.info.name + '.');
         else if (this.nearBell(p.x, p.y)) UI.setHint(this.meeting ? 'Press T to ring the bell and end the meeting.' : 'Press T to ring the bell and call a meeting.');
@@ -921,6 +1154,15 @@
         if (!waiting.length) return;
         scene.waitIndex = ((scene.waitIndex == null ? -1 : scene.waitIndex) + 1) % waiting.length;
         scene.openCard(waiting[scene.waitIndex], false);
+      },
+      onDoor: () => {
+        const scene = game && game.scene.getScene('village');
+        if (!scene || scene.transitioning) return;
+        if (scene.room) scene.leaveRoom();
+        else {
+          const h = scene.doorNear(scene.player.x, scene.player.y);
+          if (h && ROOMS[h.id]) scene.goInside(h);
+        }
       },
       onAboutClose: () => {}
     });

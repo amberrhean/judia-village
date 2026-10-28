@@ -162,6 +162,38 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .meeting-btn[aria-pressed="true"] { background: var(--mauve); color: var(--ink); }
 .meeting-btn.offscreen { visibility: hidden; }
+.door-btn {
+  position: absolute;
+  top: 0; left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 7px 6px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  white-space: nowrap;
+  box-shadow: 0 3px 0 var(--ink);
+  z-index: 3;
+}
+.door-btn kbd {
+  min-width: 26px;
+  padding: 1px 6px;
+  border: 1.5px solid var(--ink);
+  border-radius: 7px;
+  background: var(--mauve-soft);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 12.5px;
+  text-align: center;
+}
+@media (pointer: coarse) {
+  .door-btn { padding-right: 14px; }
+  .door-btn kbd { display: none; }
+}
 .meeting-banner {
   position: absolute;
   left: 50%;

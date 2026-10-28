@@ -30,6 +30,7 @@
   <p id="hint" class="hint" aria-live="polite"></p>
 
   <button id="meeting-btn" class="meeting-btn" type="button" aria-pressed="false">Call meeting</button>
+  <button id="door-btn" class="door-btn" type="button" hidden><span id="door-label">Enter</span><kbd id="door-key">E</kbd></button>
 
   <div id="meeting-banner" class="meeting-banner" hidden>
     <span>Meeting at the fountain</span>
@@ -74,10 +75,10 @@
         It is not connected to Claude, your threads or any API. Every status comes from one file, village.json, that you or Claude update by hand.
       </div>
       <div class="controls">
-        <div><h3>On a computer</h3><p>Arrow keys or WASD to walk. T to talk. Esc to close a card.</p></div>
-        <div><h3>On a phone</h3><p>Tap the ground to walk. Tap a villager to talk.</p></div>
+        <div><h3>On a computer</h3><p>Arrow keys or WASD to walk. T to talk. E to go inside a house. Esc to close a card or step back outside.</p></div>
+        <div><h3>On a phone</h3><p>Tap the ground to walk. Tap a villager to talk. Tap a door to go inside.</p></div>
       </div>
-      <p class="about-bell">Ring the bell beside the Town Hall to call everyone to the fountain.</p>
+      <p class="about-bell">Ring the bell beside the Town Hall to call everyone to the fountain. The Workshop is open inside; the other houses open next.</p>
       <button id="about-close" class="primary-btn" type="button">Enter the village</button>
     </div>
   </div>
@@ -88,6 +89,7 @@
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/placeholders.js"></script>
+<script src="js/rooms.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
 </body>
