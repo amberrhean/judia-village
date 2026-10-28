@@ -32,13 +32,13 @@ Half the village is Black and half is from other cultures, women and men.
 | --- | --- |
 | Chief of Staff | Black woman, deep brown skin, long locs with gold cuffs, black blazer, clipboard |
 | Creative Director | Black woman, caramel skin, big afro, cream top, mauve trousers, camera |
-| Operations Manager | Black man, espresso skin, waves, ochre vest, mauve bow tie, briefcase |
+| Operations Manager | Black man, espresso skin, waves, charcoal vest, mauve bow tie, briefcase |
 | Web Designer | Black man, warm brown skin, cornrows, slate hoodie, headphones |
 | Product Designer | Mexican man, tan skin, short wavy hair, mustache, plum shirt, cream apron |
 | Records Keeper | East Asian man, straight black hair, gold glasses, mauve sweater vest |
 | Designer Assistant | Asian woman, black bob with bangs, clay overalls, pencil |
 | Researcher | White woman, auburn side braid, freckles, sage dress, book |
-| Amber | Placeholder: mauve dress and a high bun, until Amber shares her real look |
+| Amber | Black woman, warm brown skin, straight center-part hair to the shoulders fading from dark roots to burgundy, dark half-rim glasses, silver hoops, a small silver cross, mustard blazer over a brown top, dark pants, white crew socks, red, black and white high-top sneakers |
 
 ## How to play
 

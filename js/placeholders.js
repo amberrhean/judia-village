@@ -190,6 +190,9 @@
     C.legs = look.legs === 'skin' ? look.skin : look.bottom;
     C.legsShade = shade(C.legs, -0.22);
     C.shoes = '#3A2C33';
+    C.sneakers = !!look.sneakers;
+    C.socks = look.socks || null;
+    C.hairTip = look.hairTip || look.hair;
     C.accent = look.accent || OCHRE;
     return C;
   }
@@ -423,6 +426,36 @@
         if (dir === 'left') { p.rect(9, 10, 10, 10, C.hair); p.rect(17, 10, 22, 15, T); }
       }
     },
+    // straight, center part, to the shoulders; dark roots fading to hairTip
+    centerbob: {
+      behind() {},
+      front(p, C, dir) {
+        const mid = mix(C.hair, C.hairTip, 0.5);
+        // three tones with a checkered row between each, so the fade isn't striped
+        const band = (x, y) => (y < 12 ? 0 : y === 12 ? (x % 2) : y < 16 ? 1 : y === 16 ? 1 + (x % 2) : 2);
+        const T = (x, y) => {
+          const c = [C.hair, mid, C.hairTip][band(x, y)];
+          return (x % 4 === 1 && y > 9 && y % 3 !== 0) ? shade(c, 0.12) : c;
+        };
+        if (dir === 'down') {
+          dome(p, 8, 23, 6, 9, T);
+          p.rect(15, 7, 16, 9, C.scalp);
+          p.rect(7, 10, 9, 22, T); p.rect(22, 10, 24, 22, T);
+          p.rect(10, 10, 10, 12, T); p.rect(21, 10, 21, 12, T);
+          p.clear(7, 22); p.clear(24, 22);
+        } else if (dir === 'left') {
+          dome(p, 8, 23, 6, 9, T);
+          p.rect(15, 10, 24, 22, T);
+          p.rect(9, 10, 10, 11, T);
+          p.clear(24, 22);
+        } else {
+          dome(p, 8, 23, 6, 9, T);
+          p.rect(7, 10, 24, 22, T);
+          p.rect(15, 7, 16, 9, C.scalp);
+          p.clear(7, 22); p.clear(24, 22);
+        }
+      }
+    },
     // short wavy hair
     wavy: {
       behind() {},
@@ -435,27 +468,40 @@
     }
   };
 
+  // Shoes: plain, or two-tone high-top sneakers (red top, white sole).
+  function shoe(p, C, x0, x1, top) {
+    if (C.sneakers) {
+      p.rect(x0, top, x1, top, '#B8383F');
+      p.rect(x0, top + 1, x1, top + 1, '#F6F1EC');
+      p.set(x0, top, '#2B2129');
+    } else p.rect(x0, top, x1, top + 1, C.shoes);
+  }
+  function leg(p, C, x0, x1, top, bottom, color) {
+    p.rect(x0, top, x1, bottom, color);
+    if (C.socks) p.rect(x0, bottom, x1, bottom, C.socks);
+  }
+
   function legsFront(p, C, step) {
     const liftL = step === 1 ? 1 : 0;
     const liftR = step === -1 ? 1 : 0;
-    p.rect(12, 30, 14, 31 - liftL, C.legs);
-    p.rect(12, 32 - liftL, 14, 33 - liftL, C.shoes);
-    p.rect(17, 30, 19, 31 - liftR, C.legs);
-    p.rect(17, 32 - liftR, 19, 33 - liftR, C.shoes);
+    leg(p, C, 12, 14, 30, 31 - liftL, C.legs);
+    shoe(p, C, 12, 14, 32 - liftL);
+    leg(p, C, 17, 19, 30, 31 - liftR, C.legs);
+    shoe(p, C, 17, 19, 32 - liftR);
   }
 
   function legsSide(p, C, step) {
     if (step === 0) {
-      p.rect(14, 30, 17, 31, C.legs);
-      p.rect(13, 32, 17, 33, C.shoes);
+      leg(p, C, 14, 17, 30, 31, C.legs);
+      shoe(p, C, 13, 17, 32);
       return;
     }
     const frontC = step === -1 ? C.legs : C.legsShade;
     const backC = step === -1 ? C.legsShade : C.legs;
-    p.rect(17, 30, 19, 31, backC);
-    p.rect(17, 32, 20, 33, C.shoes);
-    p.rect(11, 30, 13, 31, frontC);
-    p.rect(10, 32, 13, 33, C.shoes);
+    leg(p, C, 17, 19, 30, 31, backC);
+    shoe(p, C, 17, 20, 32);
+    leg(p, C, 11, 13, 30, 31, frontC);
+    shoe(p, C, 10, 13, 32);
   }
 
   function bodyFront(p, look, C, back) {
@@ -479,7 +525,8 @@
       return;
     }
     p.rect(14, 20, 17, 20, C.skinShade);
-    if (look.inner) { p.rect(14, 20, 17, 21, look.inner); p.rect(15, 22, 16, 23, look.inner); }
+    if (look.inner && look.openJacket) { p.rect(13, 20, 18, 21, look.inner); p.rect(14, 22, 17, 26, look.inner); }
+    else if (look.inner) { p.rect(14, 20, 17, 21, look.inner); p.rect(15, 22, 16, 23, look.inner); }
     if (look.collar) { p.rect(12, 20, 13, 20, look.collar); p.rect(18, 20, 19, 20, look.collar); }
     if (look.apron) {
       p.rect(11, 22, 20, 29, look.apron);
@@ -562,8 +609,37 @@
         p.rect(x0, y0, x0 + 3, y0, G); p.rect(x0, y0 + 3, x0 + 3, y0 + 3, G);
         p.rect(x0, y0, x0, y0 + 3, G); p.rect(x0 + 3, y0, x0 + 3, y0 + 3, G);
       };
-      if (front) { ring(11, 13); ring(17, 13); p.rect(15, 14, 16, 14, G); }
-      if (side) { ring(10, 13); p.rect(14, 14, 16, 14, G); }
+      if (look.glassesStyle === 'halfrim') {
+        // dark top rim, clear lower rim: reads as glasses, not eyebrows
+        const rim = mix(C.skin, '#E6E0EC', 0.55);
+        if (front) {
+          p.rect(11, 13, 14, 13, G); p.rect(17, 13, 20, 13, G);
+          p.rect(11, 14, 11, 15, rim); p.rect(14, 14, 14, 15, rim); p.rect(17, 14, 17, 15, rim); p.rect(20, 14, 20, 15, rim);
+          p.rect(11, 16, 14, 16, rim); p.rect(17, 16, 20, 16, rim);
+          p.rect(15, 14, 16, 14, G);
+        }
+        if (side) {
+          p.rect(10, 13, 13, 13, G); p.rect(14, 13, 16, 13, G);
+          p.rect(10, 14, 10, 15, rim); p.rect(13, 14, 13, 15, rim); p.rect(10, 16, 13, 16, rim);
+        }
+      } else {
+        if (front) { ring(11, 13); ring(17, 13); p.rect(15, 14, 16, 14, G); }
+        if (side) { ring(10, 13); p.rect(14, 14, 16, 14, G); }
+      }
+    }
+    if (look.hoops && dir !== 'up') {
+      const H = look.hoops, Hs = shade(look.hoops, -0.3);
+      const hoop = (x) => { p.set(x + 1, 17, H); p.set(x, 18, H); p.set(x + 2, 18, Hs); p.set(x, 19, H); p.set(x + 2, 19, Hs); p.set(x + 1, 20, Hs); };
+      if (front) { hoop(6); hoop(23); }
+      if (side) hoop(15);
+    }
+    if (look.hoops && dir === 'up') {
+      const H = look.hoops;
+      p.set(6, 19, H); p.set(25, 19, H);
+    }
+    if (look.cross && front) {
+      const X = look.cross;
+      p.set(15, 21, X); p.set(14, 22, X); p.set(15, 22, X); p.set(16, 22, X); p.set(15, 23, X); p.set(15, 24, X);
     }
     if (look.headphones) {
       const band = '#4A3D47';

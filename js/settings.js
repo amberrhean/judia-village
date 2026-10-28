@@ -101,13 +101,17 @@ window.VILLAGE_SETTINGS = {
               top: '#5E6B86', bottom: '#3D3139', legs: 'pants' } },
     { id: 'operations-manager', house: 'bank',
       look: { skin: '#4A2C1F', hair: '#1E1617', hairStyle: 'waves', bowtie: '#A9779E',
-              top: '#D9A752', sleeves: '#F3E9D8', inner: '#F3E9D8', bottom: '#3D3139', legs: 'pants', item: 'briefcase' } }
+              top: '#5A4E58', sleeves: '#F3E9D8', inner: '#F3E9D8', bottom: '#3D3139', legs: 'pants', item: 'briefcase' } }
   ],
 
-  // Amber's placeholder. Tell Claude your real look and it will update this.
+  // Amber: straight center-part hair fading from dark roots to burgundy,
+  // dark half-rim glasses, silver hoops, a small silver cross, mustard
+  // blazer over a brown top, white crew socks and red high-top sneakers.
   player: {
     id: 'amber',
-    look: { skin: '#8E5A3C', hair: '#2A1E1E', hairStyle: 'bun', accent: '#C99CBB',
-            top: '#A9779E', bottom: '#A9779E', legs: 'skin', dress: true, collar: '#F3E9D8' }
+    look: { skin: '#87553A', hair: '#2A1A20', hairTip: '#7C2A3E', hairStyle: 'centerbob',
+            glasses: '#33293A', glassesStyle: 'halfrim', hoops: '#DCD6DF', cross: '#E8E4EC',
+            top: '#D9A12E', inner: '#5A3A2A', openJacket: true, bottom: '#2F2A30', legs: 'pants',
+            socks: '#F6F1EC', sneakers: true }
   }
 };
