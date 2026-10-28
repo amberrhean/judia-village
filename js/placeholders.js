@@ -1,8 +1,9 @@
 // =============================================================
 // THE JUDIA VILLAGE: PLACEHOLDER ART
 // Everything here is drawn in code as small pixel pictures, then
-// shown at 2x size. When a real art file is in /art, the game uses
-// that instead and skips the matching drawing below.
+// shown at 2x size (people are refined to twice the detail instead).
+// When a real art file is in /art, the game uses that instead and
+// skips the matching drawing below.
 // =============================================================
 
 (function () {
@@ -166,9 +167,10 @@
 
   // =============================================================
   // CHARACTERS
-  // Each sheet is 3 columns x 4 rows of 32 x 36 pixel frames.
+  // Each figure is drawn at 32 x 36 pixels, then refined to 64 x 72 (see
+  // refine below). A sheet is 3 columns x 4 rows of frames.
   // Rows: facing down, left, right, up. Columns: step, stand, step.
-  // Feet touch the ground 2 pixels above the bottom of each frame.
+  // Feet touch the ground 4 pixels above the bottom of each 64 x 72 frame.
   // =============================================================
   const FW = 32, FH = 36;
 
@@ -706,37 +708,13 @@
         p.rect(x0, y0, x0, y0 + 3, G); p.rect(x0 + 3, y0, x0 + 3, y0 + 3, G);
       };
       if (look.glassesStyle === 'halfrim') {
-        // dark top rim, clear lower rim: reads as glasses, not eyebrows
-        const rim = mix(C.skin, '#E6E0EC', 0.55);
-        if (front) {
-          p.rect(11, 13, 14, 13, G); p.rect(17, 13, 20, 13, G);
-          p.rect(11, 14, 11, 15, rim); p.rect(14, 14, 14, 15, rim); p.rect(17, 14, 17, 15, rim); p.rect(20, 14, 20, 15, rim);
-          p.rect(11, 16, 14, 16, rim); p.rect(17, 16, 20, 16, rim);
-          p.rect(15, 14, 16, 14, G);
-        }
-        if (side) {
-          p.rect(10, 13, 13, 13, G); p.rect(14, 13, 16, 13, G);
-          p.rect(10, 14, 10, 15, rim); p.rect(13, 14, 13, 15, rim); p.rect(10, 16, 13, 16, rim);
-        }
+        // drawn at the finer size, in fineDetails()
       } else {
         if (front) { ring(11, 13); ring(17, 13); p.rect(15, 14, 16, 14, G); }
         if (side) { ring(10, 13); p.rect(14, 14, 16, 14, G); }
       }
     }
-    if (look.hoops && dir !== 'up') {
-      const H = look.hoops, Hs = shade(look.hoops, -0.3);
-      const hoop = (x) => { p.set(x + 1, 17, H); p.set(x, 18, H); p.set(x + 2, 18, Hs); p.set(x, 19, H); p.set(x + 2, 19, Hs); p.set(x + 1, 20, Hs); };
-      if (front) { hoop(6); hoop(23); }
-      if (side) hoop(15);
-    }
-    if (look.hoops && dir === 'up') {
-      const H = look.hoops;
-      p.set(6, 19, H); p.set(25, 19, H);
-    }
-    if (look.cross && front) {
-      const X = look.cross;
-      p.set(15, 21, X); p.set(14, 22, X); p.set(15, 22, X); p.set(16, 22, X); p.set(15, 23, X); p.set(15, 24, X);
-    }
+    // hoops and the cross are drawn at the finer size, in fineDetails()
     if (look.headphones) {
       const band = '#4A3D47';
       if (front || dir === 'up') {
@@ -783,6 +761,7 @@
     }
   }
 
+  // The figure is drawn without its outline; refine() adds a finer one.
   function figure(look, dir, step) {
     const C = palette(look);
     const style = HAIR[look.hairStyle] || HAIR.bun;
@@ -795,21 +774,166 @@
     head(p, C, dir);
     style.front(p, C, dir);
     extras(p, look, C, dir, armX);
-    p.outline(INK);
     return p;
   }
 
+  // ---------- refining a figure to twice the detail ----------
+  // Doubles the pixels while rounding off stair-step corners (the
+  // "Scale2x" method), so curves read smoother and the pixel grain matches
+  // the painted houses.
+  function scale2x(p) {
+    const W = p.w, H = p.h, q = new Pix(W * 2, H * 2);
+    const key = (x, y) => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return -1;
+      const i = (y * W + x) * 4;
+      return p.d[i + 3] ? (p.d[i] << 16) | (p.d[i + 1] << 8) | p.d[i + 2] : -1;
+    };
+    const copy = (tx, ty, sx, sy) => {
+      const o = (ty * q.w + tx) * 4;
+      if (sx < 0 || sy < 0 || sx >= W || sy >= H) return;
+      const i = (sy * W + sx) * 4;
+      for (let k = 0; k < 4; k++) q.d[o + k] = p.d[i + k];
+    };
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const P = key(x, y), A = key(x, y - 1), B = key(x + 1, y), L = key(x - 1, y), D = key(x, y + 1);
+        const tl = L === A && L !== D && A !== B ? [x, y - 1] : [x, y];
+        const tr = A === B && A !== L && B !== D ? [x, y - 1] : [x, y];
+        const bl = D === L && D !== B && L !== A ? [x, y + 1] : [x, y];
+        const br = B === D && B !== A && D !== L ? [x, y + 1] : [x, y];
+        if (P === -1) continue; // empty pixels stay empty; only filled ones get rounded
+        copy(x * 2, y * 2, ...tl); copy(x * 2 + 1, y * 2, ...tr);
+        copy(x * 2, y * 2 + 1, ...bl); copy(x * 2 + 1, y * 2 + 1, ...br);
+      }
+    }
+    // the soft ground shadow is copied straight across
+    for (let y = 0; y < q.h; y++) {
+      for (let x = 0; x < q.w; x++) {
+        const i = (y * q.w + x) * 4, s = ((y >> 1) * W + (x >> 1)) * 4;
+        for (let k = 0; k < 4; k++) q.u[i + k] = p.u[s + k];
+      }
+    }
+    return q;
+  }
+
+  // Finer hair textures for the doubled drawing: thinner strands, smaller
+  // curls. Styles not listed keep their drawn texture.
+  const FINE_HAIR = {
+    locs: (x) => x % 3 === 0,
+    curls: (x, y) => (x * 3 + y * 5) % 9 === 0 || (x + y * 4) % 13 === 0,
+    braids: (x, y) => (x + y) % 4 === 0,
+    twists: (x, y) => (x + y * 2) % 5 === 0,
+    waves: (x, y) => (x + (Math.floor(y / 2) % 2) * 3) % 6 === 0
+  };
+  const HAIR_FAMILY = {
+    locs: 'locs', 'locs-short': 'locs', 'locs-bun': 'locs', 'locs-ponytail': 'locs',
+    afro: 'curls', braids: 'braids', twists: 'twists', waves: 'waves'
+  };
+
+  // Small details drawn straight at the finer size (64 x 72), where they
+  // can be thin: half-rim glasses, hoop earrings that hang from the
+  // earlobe, and a crisp Latin cross. Hoops hide behind the hair from
+  // the back.
+  function fineDetails(q, look, C, dir) {
+    const front = dir === 'down', side = dir === 'left';
+    if (look.glasses && look.glassesStyle === 'halfrim' && dir !== 'up') {
+      const G = look.glasses, rim = mix(C.skin, '#E6E0EC', 0.5);
+      const lens = (x0) => {
+        q.rect(x0, 26, x0 + 7, 27, G);
+        q.rect(x0, 28, x0, 31, rim); q.rect(x0 + 7, 28, x0 + 7, 31, rim);
+        q.rect(x0 + 1, 32, x0 + 6, 32, rim);
+      };
+      if (front) { lens(22); lens(34); q.rect(30, 28, 33, 28, G); }
+      if (side) { lens(20); q.rect(28, 26, 33, 26, G); }
+    }
+    if (look.hoops && dir !== 'up') {
+      const H = look.hoops, Hs = shade(look.hoops, -0.3);
+      const hoop = (x0, y0) => {
+        for (let y = 0; y < 8; y++) {
+          for (let x = 0; x < 7; x++) {
+            const dx = (x - 3) / 3.2, dy = (y - 3.5) / 3.8, d = dx * dx + dy * dy;
+            if (d >= 0.42 && d <= 1) q.set(x0 + x, y0 + y, x > 3 || y > 4 ? Hs : H);
+          }
+        }
+      };
+      if (front) { hoop(12, 30); hoop(45, 30); }
+      if (side) hoop(29, 31);
+    }
+    if (look.cross && front) {
+      const X = look.cross;
+      q.rect(30, 42, 31, 49, X); q.rect(28, 44, 33, 45, X);
+    }
+  }
+
+  // Twice the detail: finer hair, a gentle light from the top left,
+  // smaller eye glints, and a thin outline tinted by what it wraps around.
+  function refine(p, look, dir) {
+    const q = scale2x(p);
+    const W = q.w, H = q.h;
+    const filled = (x, y) => x >= 0 && y >= 0 && x < W && y < H && q.d[(y * W + x) * 4 + 3] > 0;
+    const hexAt = (x, y) => { const i = (y * W + x) * 4; return toHex([q.d[i], q.d[i + 1], q.d[i + 2]]); };
+    const EYE_GLINT = '#fff6ea';
+    // a locs bun seen from the side is swept back, so its strands run sideways
+    const sweptBack = look && look.hairStyle === 'locs-bun' && dir === 'left';
+    const fine = look && (sweptBack ? (x, y) => y % 3 === 0 : FINE_HAIR[HAIR_FAMILY[look.hairStyle]]);
+    if (fine) {
+      const C = palette(look);
+      const hair = toHex(rgba(C.hair)), light = toHex(rgba(C.hairLight)), swept = shade(C.hair, 0.14);
+      // a beard or mustache keeps its own look
+      const face = (look.beard || look.mustache) && dir !== 'up'
+        ? (dir === 'down' ? [20, 43] : [16, 31]) : null;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (!filled(x, y)) continue;
+          if (face && y >= 32 && x >= face[0] && x <= face[1]) continue;
+          const c = hexAt(x, y);
+          if (c === hair || c === light || (sweptBack && c === swept)) q.set(x, y, fine(x, y) ? light : hair);
+        }
+      }
+    }
+    if (look) fineDetails(q, look, palette(look), dir);
+    const changes = [];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (!filled(x, y)) continue;
+        const c = hexAt(x, y);
+        if (c === EYE_GLINT) {
+          // keep a single bright pixel in each eye
+          if ((filled(x - 1, y) && hexAt(x - 1, y) === EYE_GLINT) || (filled(x, y - 1) && hexAt(x, y - 1) === EYE_GLINT)) changes.push([x, y, INK]);
+          continue;
+        }
+        if (c === INK.toLowerCase()) continue;
+        if (!filled(x - 1, y) || !filled(x, y - 1)) changes.push([x, y, shade(c, 0.1)]);
+        else if (!filled(x + 1, y) || !filled(x, y + 1)) changes.push([x, y, shade(c, -0.12)]);
+      }
+    }
+    changes.forEach(([x, y, c]) => q.set(x, y, c));
+    const marks = [];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (filled(x, y)) continue;
+        const n = [[x, y + 1], [x, y - 1], [x - 1, y], [x + 1, y]].find(([a, b]) => filled(a, b));
+        if (n) marks.push([x, y, mix(hexAt(n[0], n[1]), INK, 0.78)]);
+      }
+    }
+    marks.forEach(([x, y, c]) => q.set(x, y, c));
+    return q;
+  }
+
+  // Each frame is drawn at 32 x 36, then refined to 64 x 72.
   function characterSheet(look) {
-    const c = canvas(FW * 3, FH * 4);
+    const fw = FW * 2, fh = FH * 2;
+    const c = canvas(fw * 3, fh * 4);
     const ctx = c.getContext('2d');
     const dirs = ['down', 'left', 'right', 'up'];
     dirs.forEach((dir, row) => {
       [-1, 0, 1].forEach((step, col) => {
-        const p = dir === 'right' ? figure(look, 'left', step).mirror() : figure(look, dir, step);
-        p.drawTo(ctx, col * FW, row * FH);
+        // facing right is the left-facing figure, flipped
+        const q = dir === 'right' ? refine(figure(look, 'left', step), look, 'left').mirror() : refine(figure(look, dir, step), look, dir);
+        q.drawTo(ctx, col * fw, row * fh);
       });
     });
-    return { canvas: c, frameWidth: FW, frameHeight: FH, feet: 34 / 36 };
+    return { canvas: c, frameWidth: fw, frameHeight: fh, feet: 34 / 36, scale: 1 };
   }
 
   // =============================================================

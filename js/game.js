@@ -459,7 +459,7 @@
         const sheet = P.characterSheet(look);
         const key = 'ph-char-' + id;
         this.addSheet(key, sheet.canvas, sheet.frameWidth, sheet.frameHeight, 3, 4, true);
-        info = { key, scale: 2, originY: sheet.feet, pixel: true };
+        info = { key, scale: sheet.scale || 2, originY: sheet.feet, pixel: true };
       }
       ['down', 'left', 'right', 'up'].forEach((dir) => {
         const r = ROW[dir] * 3;
