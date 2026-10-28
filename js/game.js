@@ -663,6 +663,8 @@
       this.villagers.forEach((v, i) => { v.sync(); v.state = 'pause'; v.timer = 0.3 + i * 0.25; });
       UI.setWaiting(this.villagers.filter((v) => v.status === 'waiting').length, false);
       UI.setSource('file', updated);
+      this.chief = this.villagers.concat(this.residents).find((v) => v.info.id === 'chief-of-staff');
+      UI.setChiefLink(this.chief ? this.chief.info.link : '');
 
       // the Chief of Staff's notes, when this copy of the village can read them
       this.threads = [];
@@ -740,6 +742,7 @@
       if (live) UI.setWaiting(waiting, true);
       else UI.setWaiting(this.villagers.filter((v) => v.status === 'waiting').length, false);
       UI.setBoard(live ? board : null);
+      if (this.chief) UI.setChiefLink(this.chief.info.link);
       UI.setSource(live ? 'chief' : 'pending', live ? when : this.village.updated || '');
       if (live) this.feedShown = true;
     }

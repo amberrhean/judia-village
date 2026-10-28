@@ -124,6 +124,24 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .waiting-chip.none .bang { color: var(--ink-soft); }
 .hud-right { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
+/* ---------- talk to your Chief ---------- */
+.chief-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--cream);
+  font-weight: 600;
+  font-size: 14.5px;
+  text-decoration: none;
+  box-shadow: 0 3px 0 var(--plum);
+}
+.chief-btn:hover { background: #3D2F3A; }
+.chief-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--plum); }
+
 /* ---------- notice board button ---------- */
 .board-btn {
   display: inline-flex;
@@ -507,7 +525,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .title-card { max-width: none; width: 100%; padding: 10px 14px; }
   .title-card h1 { font-size: 20px; }
   .title-updated { display: none; }
-  .waiting-chip, .board-btn { font-size: 14px; }
+  .waiting-chip, .board-btn, .chief-btn { font-size: 14px; }
   .hint { font-size: 13.5px; }
   .controls { grid-template-columns: 1fr; }
   .about-panel { padding: 20px 18px 18px; }

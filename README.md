@@ -61,6 +61,10 @@ whose front door is glowing) to see their card.
 - **Resting:** lingers in its yard and sometimes strolls to the fountain.
 - **Waiting on Amber:** stands by its door with a mauve **!** overhead.
 
+**Talk to your Chief** (top right) opens the Chief of Staff's thread.
+Tell him what to pass along ("Tell the Product Designer yes, publish the
+joggers") and he hands it to the right thread.
+
 A villager with more than one thread shows the most urgent one (waiting,
 then working, then idle) and lists the others on its card. Threads that
 belong to no villager go on the **Notice board**, top right. The waiting

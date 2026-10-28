@@ -248,6 +248,14 @@
     if (boardReturn && boardReturn.focus) boardReturn.focus();
   }
 
+  // The "Talk to your Chief" button opens his thread, where Amber speaks
+  // to him and he passes messages on to the other threads.
+  function setChiefLink(url) {
+    const a = $('chief-btn');
+    if (url) a.href = url; else a.removeAttribute('href');
+    a.hidden = !url;
+  }
+
   // Where the statuses come from, for the title card:
   // 'chief' (his notes), 'pending' (none yet) or 'file' (village.json).
   function setSource(mode, updated) {
@@ -303,7 +311,7 @@
 
   window.VillageUI = {
     init, showAbout, hideAbout, panelOpen, panelJustClosed, firstVisit, placeDoorButton,
-    showCard, hideCard, cardOpen, placeCard, setBoard, showBoard, hideBoard, setSource,
+    showCard, hideCard, cardOpen, placeCard, setBoard, showBoard, hideBoard, setSource, setChiefLink,
     placeMeetingButton, setMeeting, setWaiting, setHint, setUpdated, toast, legendArt
   };
 })();
