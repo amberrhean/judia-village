@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>the judia village</title>
+<meta name="description" content="A small, cozy village where each of Amber's Claude helpers lives and shows what it's working on.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="game" aria-label="Map of the judia village"></div>
+
+  <div class="hud-top">
+  <header class="title-card">
+    <h1>the judia village</h1>
+    <p class="title-sub"><span id="source-tag" class="v1-tag">Backup</span> <span id="source-text">Showing village.json.</span></p>
+    <p class="title-updated">Last updated <span id="updated-text">…</span></p>
+    <button id="about-btn" class="text-btn" type="button">How it works</button>
+  </header>
+
+  <div class="hud-right">
+    <button id="waiting-btn" class="waiting-chip" type="button" hidden>
+      <span class="bang" aria-hidden="true">!</span><span id="waiting-text"></span>
+    </button>
+    <a id="chief-btn" class="chief-btn" target="_blank" rel="noopener noreferrer" hidden>
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v6.5a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3H4a1.5 1.5 0 0 1-1.5-1.5V6A1.5 1.5 0 0 1 4 4.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span>Talk to your Chief</span>
+    </a>
+    <button id="board-btn" class="board-btn" type="button" hidden>
+      <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6.5 8.5h7M6.5 11.5h4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span>Notice board</span><span id="board-count" class="board-count">0</span>
+    </button>
+  </div>
+  </div>
+
+  <p id="hint" class="hint" aria-live="polite"></p>
+
+  <button id="meeting-btn" class="meeting-btn" type="button" aria-pressed="false">Call meeting</button>
+  <button id="door-btn" class="door-btn" type="button" hidden><span id="door-label">Enter</span><kbd id="door-key">E</kbd></button>
+
+  <div id="meeting-banner" class="meeting-banner" hidden>
+    <span>Meeting at the fountain</span>
+    <button id="end-meeting" type="button">End meeting</button>
+  </div>
+
+  <article id="card" class="card" hidden aria-live="polite">
+    <button id="card-close" class="card-close" type="button" aria-label="Close card">
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <div class="card-head">
+      <canvas id="card-portrait" class="portrait" width="56" height="56" aria-hidden="true"></canvas>
+      <div class="card-titles">
+        <h2 id="card-name"></h2>
+        <p id="card-role" class="card-role"></p>
+        <p id="card-doesnt" class="card-doesnt" hidden></p>
+      </div>
+    </div>
+    <p id="card-status" class="status-pill"></p>
+    <p class="doing-label">Doing now</p>
+    <p id="card-thread" class="card-thread" hidden></p>
+    <p id="card-doing" class="doing"></p>
+    <a id="card-link" class="card-link" target="_blank" rel="noopener noreferrer"><span id="card-link-text">Open link</span> <span id="card-link-host" class="link-host"></span>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3h7v7M13 3L4 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+    <p id="card-nolink" class="card-nolink" hidden>No link yet. Add one in village.json.</p>
+    <p id="card-more-label" class="doing-label" hidden>Other threads</p>
+    <ul id="card-more" class="threads compact" hidden></ul>
+    <p id="card-foot" class="card-foot"></p>
+  </article>
+
+  <div id="about" class="about" hidden role="dialog" aria-modal="true" aria-labelledby="about-title">
+    <div class="about-panel">
+      <h2 id="about-title">Welcome to the judia village</h2>
+      <p class="about-lead">Each villager is one of your Claude helpers, living in the house that matches its job. Walk up and say hello to see what each one is doing.</p>
+      <ul class="legend">
+        <li><canvas data-legend="lantern" width="36" height="36" aria-hidden="true"></canvas><div><strong>Working</strong><span>Inside its house, with its front door glowing warm. Its card shows progress, like 5/8.</span></div></li>
+        <li><span class="legend-yard" aria-hidden="true"></span><div><strong>Resting</strong><span>Out in its yard, now and then strolling to the fountain.</span></div></li>
+        <li><canvas data-legend="exclaim" width="36" height="36" aria-hidden="true"></canvas><div><strong>Waiting on you</strong><span>Standing by its door with a mauve ! overhead.</span></div></li>
+        <li><canvas data-legend="lantern-off" width="36" height="36" aria-hidden="true"></canvas><div><strong>Retired</strong><span>Off the map. Its house goes dark, and its card stays for history.</span></div></li>
+      </ul>
+      <p class="about-plots">Threads that don't belong to a villager go on the notice board, top right. Open plots on the south lane wait for new villagers.</p>
+      <div class="source-note">
+        <strong>Where the statuses come from</strong>
+        Your Chief of Staff checks your project's threads and writes each one's status into the village, and the village redraws as soon as he does. The village only shows what he writes. To answer someone, tap Talk to your Chief and tell him what to pass along, or open their thread from a card or the notice board. Until his first update, the village shows village.json as a backup.
+      </div>
+      <div class="controls">
+        <div><h3>On a computer</h3><p>Arrow keys or WASD to walk. T to talk. E to go inside a house. Esc to close a card or step back outside.</p></div>
+        <div><h3>On a phone</h3><p>Tap the ground to walk. Tap a villager to talk. Tap a door to go inside.</p></div>
+      </div>
+      <p class="about-bell">Ring the bell beside the Town Hall to call everyone to the fountain. The Workshop is open inside; the other houses open next.</p>
+      <button id="about-close" class="primary-btn" type="button">Enter the village</button>
+    </div>
+  </div>
+
+  <div id="board" class="about" hidden role="dialog" aria-modal="true" aria-labelledby="board-title">
+    <div class="about-panel board-panel">
+      <button id="board-close" class="card-close" type="button" aria-label="Close the notice board">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <h2 id="board-title">Notice board</h2>
+      <p class="about-lead">Threads in your project that don't belong to a villager. Open one to answer it there.</p>
+      <section id="board-waiting-group" class="board-group"><h3>Waiting on you</h3><ul id="board-waiting" class="threads"></ul></section>
+      <section id="board-working-group" class="board-group"><h3>Working</h3><ul id="board-working" class="threads"></ul></section>
+      <section id="board-idle-group" class="board-group"><h3>Idle</h3><ul id="board-idle" class="threads"></ul></section>
+      <p id="board-empty" class="board-empty" hidden>Nothing pinned up right now.</p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/placeholders.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/feed.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

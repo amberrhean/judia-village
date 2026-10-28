@@ -1,0 +1,93 @@
+{
+  "_how_to_edit": "Change the words between quotes, then save. status must be one of: working, resting, waiting, retired. working = goes inside its house and lights the lantern. resting = lingers in its yard. waiting = waiting on Amber, shows a mauve ! over its head. retired = leaves the map and its house goes dark; keep the entry for history. link = the web address the card opens. This file is the backup: opened from its claude.ai link, the village shows the statuses the Chief of Staff writes into its storage, and uses this file for names, houses, roles and links. Until his first update, or anywhere else, the statuses below are shown.",
+  "_how_to_hire": "Add a villager only for weekly work no house covers. Copy one villager block below, give it a new id (lowercase words joined by hyphens), and fill in name, house (the house name), does (the job), doesnt (what it does not do), status, doing and link. It moves into the next open plot on the south lane by itself; add \"plot\": 2 to pick a plot. Optional look: \"look\": { \"skinColor\": \"#7A4A30\", \"hairStyle\": \"braids\", \"hairColor\": \"#1E1719\", \"topColor\": \"#8FA58A\", \"pantsColor\": \"#3D3139\" }. To refresh a long role, keep the same id and house and change only the link.",
+  "updated": "Oct 28, 2026",
+  "amber": {
+    "_how_to_edit": "Change Amber's look here any time. hairStyle can be: locs-bun, locs-ponytail, locs, centerbob, bun, afro, braids, braid, puffs, bob, twists, straight, wavy, waves, cornrows. Colors are hex codes like #1E1719. Set hairEndsColor to a second color to fade the ends (or match hairColor for one color). glasses, hoops, cross and sneakers can be true or false.",
+    "hairStyle": "locs-bun",
+    "hairColor": "#1E1719",
+    "hairEndsColor": "#1E1719",
+    "hairTieColor": "#C99CBB",
+    "jacketColor": "#D9A12E",
+    "topColor": "#5A3A2A",
+    "pantsColor": "#2F2A30",
+    "glasses": true,
+    "hoops": true,
+    "cross": true,
+    "sneakers": true
+  },
+  "villagers": {
+    "chief-of-staff": {
+      "name": "Chief of Staff",
+      "house": "Town Hall",
+      "does": "The coordinator",
+      "doesnt": "Doesn't do the work itself; routes it to the right house.",
+      "status": "working",
+      "doing": "Keeping Amber's queue and routing asks",
+      "link": "https://claude.ai/code/project/chan_01NwgaNn52Z6MvvZy8BJJtUU"
+    },
+    "product-designer": {
+      "name": "Product Designer",
+      "house": "Workshop",
+      "does": "Printify builds and publishing",
+      "doesnt": "Doesn't do photos, social posts, or pick prices alone.",
+      "status": "working",
+      "doing": "Embroidered couple sets + trinket tray mockups",
+      "link": "https://claude.ai/artifact/XYncAh6E5z7mz7PzNA37gy"
+    },
+    "designer-assistant": {
+      "name": "Designer Assistant",
+      "house": "Sketch Cottage",
+      "does": "Concept previews and the Idea Board",
+      "doesnt": "Doesn't spend credits without Amber's yes, or publish products.",
+      "status": "waiting",
+      "doing": "Tray shapes + 4 throw designs",
+      "link": "https://claude.ai/artifact/URtKGxHN4BPj5qwajLzSsn"
+    },
+    "creative-director": {
+      "name": "Creative Director",
+      "house": "Photo Studio",
+      "does": "Photos, banners and social",
+      "doesnt": "Doesn't build Printify products or change designs.",
+      "status": "resting",
+      "doing": "Product photos, print cards, packaging",
+      "link": "https://claude.ai/artifact/CiR74KV2P1VxzmaRcqUgLd"
+    },
+    "records-keeper": {
+      "name": "Records Keeper",
+      "house": "Records Office",
+      "does": "Dashboard, prices and profit tracker",
+      "doesnt": "Doesn't make decisions; only records Amber's.",
+      "status": "resting",
+      "doing": "Dashboard + profit tracker",
+      "link": "https://claude.ai/artifact/PSvo4MdeZatgaWeKztNy75"
+    },
+    "researcher": {
+      "name": "Researcher",
+      "house": "Library",
+      "does": "Trends, prices and trademarks",
+      "doesnt": "Doesn't add anything to the lineup; Amber picks.",
+      "status": "working",
+      "doing": "Throw research, gift trends, December verse ideas",
+      "link": "https://claude.ai/artifact/8G1jZJH8pexqNCVoiRh5PK"
+    },
+    "web-designer": {
+      "name": "Web Designer",
+      "house": "Shopfront",
+      "does": "The Shopify site",
+      "doesnt": "Doesn't touch payments, domain, apps, or identity (Amber only).",
+      "status": "resting",
+      "doing": "Shopify site, new menu live behind password",
+      "link": "https://shopjudia.com"
+    },
+    "operations-manager": {
+      "name": "Operations Manager",
+      "house": "Bank",
+      "does": "LLC and licenses",
+      "doesnt": "Doesn't handle Printify, samples, or products; business setup only.",
+      "status": "waiting",
+      "doing": "Business setup task waiting on you",
+      "link": "https://claude.ai/code/project/chan_01NwgaNn52Z6MvvZy8BJJtUU"
+    }
+  }
+}
