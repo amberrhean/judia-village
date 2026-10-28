@@ -22,15 +22,18 @@ up to. You walk around as Amber and stop by to see what each one is doing.
 | Shopfront | Web Designer | The Shopify site |
 | Bank | Operations Manager | LLC and licenses |
 
-The houses sit in a ring around a fountain square.
+The houses sit in a ring around a fountain square. South of the Bank, a
+lane has four open plots waiting for new villagers.
 
 ### The cast (placeholder looks)
 
 Half the village is Black and half is from other cultures, women and men.
+Villagers hired later get a starting look picked from their id, which a
+`look` block in `village.json` can change.
 
 | Villager | Look |
 | --- | --- |
-| Chief of Staff | Black woman, deep brown skin, long locs with gold cuffs, black blazer, clipboard |
+| Chief of Staff | Black man, deep brown skin, shoulder-length locs with gold cuffs, short trimmed beard, black blazer, clipboard |
 | Creative Director | Black woman, caramel skin, big afro, cream top, mauve trousers, camera |
 | Operations Manager | Black man, espresso skin, waves, charcoal vest, mauve bow tie, briefcase |
 | Web Designer | Black man, warm brown skin, cornrows, slate hoodie, headphones |
@@ -38,7 +41,7 @@ Half the village is Black and half is from other cultures, women and men.
 | Records Keeper | East Asian man, straight black hair, gold glasses, mauve sweater vest |
 | Designer Assistant | Asian woman, black bob with bangs, clay overalls, pencil |
 | Researcher | White woman, auburn side braid, freckles, sage dress, book |
-| Amber | Black woman, warm brown skin, black locs in a high ponytail with a soft mauve tie, dark half-rim glasses, silver hoops, a small silver cross, mustard blazer over a brown top, dark pants, white crew socks, red, black and white high-top sneakers. Amber can restyle her character any time (see below). |
+| Amber | Black woman, warm brown skin, black locs in a high bun with a soft mauve tie, dark half-rim glasses, silver hoops, a small silver cross, mustard blazer over a brown top, dark pants, white crew socks, red, black and white high-top sneakers. Amber can restyle her character any time (see below). |
 
 ## How to play
 
@@ -85,15 +88,47 @@ Rules that keep the file working:
   names later.
 - `updated` is plain text. Write any date you like.
 
+## Hiring, retiring and refreshing villagers
+
+The team is fixed at eight until a hiring update says otherwise.
+
+**Hiring** (only for weekly work no house covers): add a new block to
+`villagers` in `village.json`. Give it a new id (lowercase words joined by
+hyphens, like `copywriter`) and fill in:
+
+| Field | What it is |
+| --- | --- |
+| `name` | Name on the tag and card |
+| `house` | The new house's name (for example `Print Shop`) |
+| `does` | The job |
+| `doesnt` | What it does not do |
+| `status` | `working`, `resting`, `waiting` or `retired` |
+| `doing` | What it's on right now |
+| `link` | The web address its card opens |
+
+The new villager moves into the next open plot on the lane south of the
+Bank, and a cottage with its house name appears there. No code changes.
+Optional: `"plot": 2` picks a plot, and a `look` block sets skin, hair and
+outfit colors (the `_how_to_hire` note at the top of `village.json` shows
+the format). There are four plots. Ask Claude for more.
+
+**Retiring:** set `status` to `retired`. The villager leaves the map, the
+house goes dark with "closed" on its sign, and the card stays readable
+(tap the house, or press T by its door) as history. Keep the entry.
+
+**Refreshing a long role:** keep the same id and house. Change only the
+`link`.
+
 ## Changing Amber's look
 
 Amber's character can change whenever her look does. In `village.json`,
 the `amber` section near the top holds her hairstyle and colors. Edit it
 the same way as a status (steps above):
 
-- `hairStyle`: one of `locs-ponytail`, `locs`, `centerbob` (straight, center
-  part, to the shoulders), `afro`, `braids`, `braid`, `puffs`, `bun`, `bob`,
-  `twists`, `straight`, `wavy`, `waves`, `cornrows`.
+- `hairStyle`: one of `locs-bun`, `locs-ponytail`, `locs`, `centerbob`
+  (straight, center part, to the shoulders), `bun`, `afro`, `braids`,
+  `braid`, `puffs`, `bob`, `twists`, `straight`, `wavy`, `waves`,
+  `cornrows`.
 - `hairColor` and `hairEndsColor`: hex codes like `#1E1719`. Make them
   different to fade the ends to a second color (for example burgundy
   `#7C2A3E`), or the same for one color.

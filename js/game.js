@@ -31,6 +31,7 @@
   }
   function readStatus(raw) {
     const s = String(raw || '').toLowerCase();
+    if (s.includes('retire')) return 'retired';
     if (s.includes('wait')) return 'waiting';
     if (s.includes('rest')) return 'resting';
     if (s.includes('work')) return 'working';
@@ -53,8 +54,13 @@
     }
   }
 
-  // Amber can restyle her character any time in village.json ("amber" section).
-  function amberLook(base, custom) {
+  const slugOf = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+
+  // Restyle a look from village.json: Amber's "amber" section, or a new
+  // villager's "look" section.
+  const AMBER_FIELDS = { hairColor: 'hair', hairEndsColor: 'hairTip', hairTieColor: 'accent', jacketColor: 'top', topColor: 'inner', pantsColor: 'bottom' };
+  const VILLAGER_FIELDS = { skinColor: 'skin', hairColor: 'hair', hairEndsColor: 'hairTip', topColor: 'top', pantsColor: 'bottom' };
+  function applyLook(base, custom, fields) {
     const look = Object.assign({}, base);
     if (!custom || typeof custom !== 'object') return look;
     const color = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : null);
@@ -63,7 +69,6 @@
       if (P.hairStyles.includes(style)) look.hairStyle = style;
       else console.warn('village.json: hairStyle "' + style + '" is not one of: ' + P.hairStyles.join(', '));
     }
-    const fields = { hairColor: 'hair', hairEndsColor: 'hairTip', hairTieColor: 'accent', jacketColor: 'top', topColor: 'inner', pantsColor: 'bottom' };
     Object.keys(fields).forEach((k) => { const c = color(custom[k]); if (c) look[fields[k]] = c; });
     if (color(custom.hairColor) && !color(custom.hairEndsColor)) look.hairTip = look.hair;
     ['glasses', 'hoops', 'cross', 'sneakers'].forEach((k) => { if (custom[k] === false) delete look[k]; });
@@ -268,6 +273,28 @@
     init(data) {
       this.village = data.village;
       this.villageOk = data.ok;
+      this.roster = this.buildRoster();
+    }
+
+    // Who lives where: the eight founding villagers, plus anyone added in
+    // village.json, who each move into an open plot.
+    buildRoster() {
+      const data = (this.village && this.village.villagers) || {};
+      const fixedIds = new Set(S.villagers.map((v) => v.id));
+      const hires = Object.keys(data)
+        .filter((id) => !fixedIds.has(id) && id.charAt(0) !== '_' && data[id] && typeof data[id] === 'object')
+        .map((id) => ({ id, raw: data[id] }));
+      const plots = S.plots.map(() => null);
+      hires.forEach((h) => {
+        const n = parseInt(h.raw.plot, 10);
+        if (n >= 1 && n <= plots.length && !plots[n - 1]) { plots[n - 1] = h; h.plot = n - 1; }
+      });
+      hires.forEach((h) => {
+        if (h.plot != null) return;
+        const i = plots.indexOf(null);
+        if (i >= 0) { plots[i] = h; h.plot = i; } else h.homeless = true;
+      });
+      return { data, hires, plots };
     }
 
     preload() {
@@ -275,6 +302,10 @@
       this.load.on('loaderror', (file) => this.missing.add(file.key));
       [...S.villagers, S.player].forEach((v) => this.load.image('art-char-' + v.id, ART.character(v.id)));
       S.buildings.forEach((b) => this.load.image('art-bld-' + b.id, ART.building(b.id)));
+      this.roster.hires.forEach((h) => {
+        this.load.image('art-char-' + h.id, ART.character(slugOf(h.id)));
+        if (h.plot != null) this.load.image('art-plot-' + (h.plot + 1), ART.building(slugOf(h.raw.house || h.id + '-house')));
+      });
       this.load.image('art-fountain', ART.fountain);
       this.load.image('art-ground', ART.ground);
     }
@@ -338,6 +369,7 @@
       this.makeGlowTexture();
       UI.legendArt('lantern', ln.canvas, { x: ln.frameWidth, w: ln.frameWidth, h: ln.frameHeight });
       UI.legendArt('exclaim', ex.canvas);
+      UI.legendArt('lantern-off', ln.canvas, { x: 0, w: ln.frameWidth, h: ln.frameHeight });
 
       // ----- ground -----
       if (this.has('art-ground')) {
@@ -366,8 +398,23 @@
       this.blockers.push({ type: 'ellipse', x: F.x, y: F.y - 26, rx: 64, ry: 24 });
 
       // ----- buildings -----
+      const data = this.roster.data;
+      const retiredIn = (raw) => readStatus(raw && raw.status) === 'retired';
       this.houses = {};
-      S.buildings.forEach((b) => this.makeHouse(b));
+      S.buildings.forEach((b) => {
+        const owner = S.villagers.find((v) => v.house === b.id);
+        this.makeHouse(b, { artKey: 'art-bld-' + b.id, drawing: P.building(b.id), retired: owner && retiredIn(data[owner.id]) });
+      });
+      // open plots, and the houses of new villagers who moved into them
+      this.plotSpots = [];
+      S.plots.forEach((pl, i) => {
+        const h = this.roster.plots[i];
+        if (!h) { this.makeOpenPlot(pl, i); return; }
+        h.houseKey = 'plot-' + (i + 1);
+        this.makeHouse(
+          { id: h.houseKey, name: String(h.raw.house || titleCase(h.id) + ' House'), x: pl.x, y: pl.y, w: S.plotSize.w, h: S.plotSize.h, yard: pl.yard },
+          { artKey: 'art-plot-' + (i + 1), drawing: P.cottage(h.id), retired: retiredIn(h.raw) });
+      });
 
       // ----- trees, lamps, bell -----
       S.trees.forEach((t) => {
@@ -385,34 +432,48 @@
       this.buildGrid();
 
       // ----- people -----
-      const data = this.village.villagers || {};
       const updated = this.village.updated || '';
       UI.setUpdated(updated);
       this.villagers = [];
-      const slots = this.meetingSlots();
-      S.villagers.forEach((v, i) => {
-        const raw = data[v.id] || {};
+      this.residents = []; // retired villagers: off the map, kept for history
+      const people = S.villagers.map((v) => ({ id: v.id, raw: data[v.id] || {}, look: v.look, house: this.houses[v.house] }));
+      this.roster.hires.forEach((h) => {
+        if (h.homeless) {
+          UI.toast('No open plot is left for ' + (h.raw.name || titleCase(h.id)) + '. Ask Claude to add another plot.', 6000);
+          return;
+        }
+        people.push({ id: h.id, raw: h.raw, look: applyLook(P.autoLook(h.id), h.raw.look, VILLAGER_FIELDS), house: this.houses[h.houseKey] });
+      });
+      const slots = this.meetingSlots(people.filter((pp) => !retiredIn(pp.raw)).length);
+      people.forEach((pp) => {
+        const raw = pp.raw;
         const status = readStatus(raw.status);
-        const house = this.houses[v.house];
         const info = {
-          id: v.id,
-          name: raw.name || titleCase(v.id),
-          about: raw.about || '',
+          id: pp.id,
+          name: raw.name || titleCase(pp.id),
+          does: raw.does || raw.about || '',
+          doesnt: raw.doesnt || '',
           status: status || 'resting',
           statusNote: raw.status && !status ? 'status "' + raw.status + '" not recognized' : '',
           doing: raw.doing || (this.villageOk ? '' : 'village.json did not load, so there is no status yet.'),
           link: safeLink(raw.link),
-          houseName: house.name,
+          houseName: pp.house.name,
           updated
         };
-        const look = this.personLook(v.id, v.look);
+        const look = this.personLook(pp.id, pp.look);
+        info.portrait = this.portraitOf(look);
+        if (info.status === 'retired') {
+          const r = { info, house: pp.house, inside: true, retired: true, status: 'retired', talkTo() {}, stopTalking() {} };
+          pp.house.resident = r;
+          this.residents.push(r);
+          return;
+        }
         const [sx, sy] = this.randomPlazaSpot(true);
-        const villager = new Villager(this, info, look, house, sx, sy);
-        villager.meetingSpot = slots[i];
-        villager.info.portrait = this.portraitOf(look);
+        const villager = new Villager(this, info, look, pp.house, sx, sy);
+        villager.meetingSpot = slots[this.villagers.length];
         this.villagers.push(villager);
       });
-      const playerLook = this.personLook(S.player.id, amberLook(S.player.look, this.village.amber));
+      const playerLook = this.personLook(S.player.id, applyLook(S.player.look, this.village.amber, AMBER_FIELDS));
       this.player = new Person(this, playerLook, S.playerStart.x, S.playerStart.y,
         { text: 'Amber', fill: 0xA9779E, stroke: 0x2B2129, color: '#2B2129' });
       this.player.sync();
@@ -443,9 +504,9 @@
       this.textures.addCanvas('glow', c);
     }
 
-    makeHouse(b) {
-      const artKey = 'art-bld-' + b.id;
-      const ph = P.building(b.id);
+    makeHouse(b, opts) {
+      const artKey = opts.artKey;
+      const ph = opts.drawing;
       const sx = b.w / ph.frameWidth; // village pixels per drawing pixel
       const left = b.x - b.w / 2, top = b.y - b.h;
       let sprite, lit = false, art = false;
@@ -485,11 +546,22 @@
       };
       this.houses[b.id] = house;
       this.blockers.push({ type: 'rect', x0: left + 6, x1: left + b.w - 6, y0: b.y - b.h * 0.6, y1: b.y - 3 });
+      if (opts.retired) sprite.setTint(0x8E8597); // a retired villager's house goes dark
       if (S.showBuildingNames) {
-        const tag = this.makeTag(b.name, { fill: 0xFBF5EA, stroke: 0x2B2129, color: '#2B2129', serif: true });
+        const tag = this.makeTag(opts.retired ? b.name + ' \u00b7 closed' : b.name, { fill: opts.retired ? 0xD9D0D6 : 0xFBF5EA, stroke: 0x2B2129, color: '#2B2129', serif: true });
         tag.setPosition(b.x, top + 4).setDepth(19000);
         house.label = tag;
       }
+    }
+
+    // An open plot waiting for a new villager.
+    makeOpenPlot(pl, i) {
+      const o = P.openPlot();
+      if (!this.textures.exists('ph-plot')) this.addSheet('ph-plot', o.canvas, o.frameWidth, o.frameHeight, 1, 1, true);
+      this.add.image(pl.x, pl.y, 'ph-plot').setOrigin(0.5, 1).setScale(2).setDepth(-5000);
+      const tag = this.makeTag('Open plot ' + (i + 1), { fill: 0xEDE5EA, stroke: 0x2B2129, color: '#2B2129', serif: true });
+      tag.setPosition(pl.x, pl.y - o.frameHeight * 2 - 14).setDepth(19000);
+      this.plotSpots.push({ x0: pl.x - o.frameWidth, x1: pl.x + o.frameWidth, y0: pl.y - o.frameHeight * 2, y1: pl.y, n: i + 1 });
     }
 
     // A rounded name plate that stays the same size on screen.
@@ -637,22 +709,26 @@
       }
       return [p.x, p.y + 140];
     }
-    meetingSlots() {
+    // Spots in a ring around the fountain, one per villager, leaving a gap
+    // at the bottom for Amber. The ring widens a little as the village grows.
+    meetingSlots(n) {
       const cx = S.fountain.x, cy = S.fountain.y - 22;
-      const slots = [];
-      for (let k = 0; k < 9; k++) {
-        const deg = 270 + k * 40;
-        if (deg % 360 === 110) continue; // Amber's spot, left open
-        const a = deg * Math.PI / 180;
-        slots.push([Math.round(cx + Math.cos(a) * 150), Math.round(cy + Math.sin(a) * 100)]);
-      }
-      return slots;
+      const total = n + 1, step = 360 / total;
+      const rx = 150 + Math.max(0, n - 8) * 10, ry = 100 + Math.max(0, n - 8) * 7;
+      const angles = [];
+      for (let k = 0; k < total; k++) angles.push(270 + k * step);
+      let skip = 0, best = Infinity;
+      angles.forEach((d, k) => { const diff = Math.abs((d % 360) - 90); if (diff < best) { best = diff; skip = k; } });
+      return angles.filter((_, k) => k !== skip).map((d) => {
+        const a = d * Math.PI / 180;
+        return [Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry)];
+      });
     }
 
     // ---------- talking ----------
     targetAt(px, py) {
       let best = null, bd = TALK_RANGE;
-      this.villagers.forEach((v) => {
+      [...this.villagers, ...this.residents].forEach((v) => {
         const d = v.inside ? Math.hypot(v.house.door.x - px, v.house.door.y - py) : Math.hypot(v.x - px, v.y - py);
         if (d < bd) { bd = d; best = v; }
       });
@@ -723,8 +799,11 @@
           const b = h.b;
           return wx > b.x - b.w / 2 + 6 && wx < b.x + b.w / 2 - 6 && wy > b.y - b.h + 10 && wy < b.y;
         });
-        if (house && house.worker) { this.openCard(house.worker, false); return; }
+        const who = house && (house.worker || house.resident);
+        if (who) { this.openCard(who, false); return; }
         this.closeCard();
+        const plot = this.plotSpots.find((sp) => wx > sp.x0 && wx < sp.x1 && wy > sp.y0 && wy < sp.y1);
+        if (plot) UI.toast('Open plot ' + plot.n + '. Add a villager to village.json and they\u2019ll move in here.', 3600);
         const tx = house ? house.door.x : wx, ty = house ? house.door.y + 10 : wy;
         const path = this.findPath(this.player.x, this.player.y, tx, ty);
         if (path) { this.player.path = path; this.tapMarker(path[path.length - 1][0], path[path.length - 1][1]); }
@@ -819,6 +898,7 @@
       else {
         const v = this.targetAt(p.x, p.y);
         if (UI.cardOpen()) UI.setHint('Press T or Esc to close the card.');
+        else if (v && v.retired) UI.setHint('Press T to read about ' + v.info.name + ' (retired).');
         else if (v) UI.setHint(v.inside ? 'Press T to check on ' + v.info.name + ', working inside.' : 'Press T to talk to ' + v.info.name + '.');
         else if (this.nearBell(p.x, p.y)) UI.setHint(this.meeting ? 'Press T to ring the bell and end the meeting.' : 'Press T to ring the bell and call a meeting.');
         else UI.setHint('Walk with the arrow keys or WASD. Press T near a villager to talk.');

@@ -426,6 +426,57 @@
         if (dir === 'left') { p.rect(9, 10, 10, 10, C.hair); p.rect(17, 10, 22, 15, T); }
       }
     },
+    // shoulder-length locs, falling outside the face
+    'locs-short': {
+      behind(p, C, dir) {
+        if (dir === 'left') p.rect(18, 18, 23, 22, tex.locs(C));
+      },
+      front(p, C, dir) {
+        const T = tex.locs(C);
+        if (dir === 'down') {
+          dome(p, 8, 23, 5, 9, T);
+          p.rect(7, 9, 8, 21, T); p.rect(23, 9, 24, 21, T);
+          p.set(9, 10, C.hair); p.set(22, 10, C.hair);
+          p.clear(8, 21); p.clear(23, 21);
+          p.set(7, 18, C.accent); p.set(8, 18, C.accent); p.set(23, 16, C.accent); p.set(24, 16, C.accent);
+        } else if (dir === 'left') {
+          dome(p, 9, 23, 5, 9, T);
+          p.rect(16, 9, 23, 19, T);
+          p.rect(20, 14, 23, 14, C.accent);
+        } else {
+          dome(p, 8, 23, 5, 9, T);
+          p.rect(7, 9, 24, 22, T);
+          p.clear(8, 22); p.clear(11, 22); p.clear(14, 22); p.clear(17, 22); p.clear(20, 22); p.clear(23, 22);
+          p.rect(7, 18, 9, 18, C.accent); p.rect(21, 16, 24, 16, C.accent);
+        }
+      }
+    },
+    // locs gathered into a high bun, with a loose loc at each cheek
+    'locs-bun': {
+      behind() {},
+      front(p, C, dir) {
+        const T = tex.locs(C);
+        const coil = (x, y) => ((x + y * 2) % 3 === 0 ? C.hairLight : C.hair);
+        if (dir === 'down') {
+          dome(p, 9, 22, 6, 9, T);
+          p.ellipse(15.5, 4, 5, 3.4, coil);
+          p.rect(12, 7, 19, 7, C.accent);
+          p.rect(9, 10, 9, 16, T); p.rect(22, 10, 22, 16, T);
+        } else if (dir === 'left') {
+          const swept = (x, y) => (y % 3 === 0 ? shade(C.hair, 0.14) : C.hair);
+          dome(p, 9, 22, 6, 9, swept);
+          p.rect(15, 10, 22, 18, swept);
+          p.rect(17, 19, 22, 19, C.hair);
+          p.ellipse(17.5, 4, 5, 3.4, coil);
+          p.rect(14, 7, 21, 7, C.accent);
+          p.rect(9, 10, 9, 15, T);
+        } else {
+          dome(p, 9, 22, 6, 18, T);
+          p.ellipse(15.5, 4, 5, 3.4, coil);
+          p.rect(12, 7, 19, 7, C.accent);
+        }
+      }
+    },
     // locs pulled back into a high ponytail
     'locs-ponytail': {
       behind(p, C, dir) {
@@ -616,7 +667,18 @@
 
   function extras(p, look, C, dir, armX) {
     const side = dir === 'left', front = dir === 'down';
-    if (look.beard && dir !== 'up') {
+    if (look.beard === 'short' && dir !== 'up') {
+      const B = C.hair;
+      if (front) {
+        p.rect(11, 18, 20, 19, B); p.rect(10, 17, 10, 18, B); p.rect(21, 17, 21, 18, B);
+        p.rect(14, 17, 17, 17, B);
+        p.clear(10, 19); p.clear(21, 19);
+        p.rect(15, 18, 16, 18, C.mouth);
+      } else {
+        p.rect(9, 18, 14, 19, B); p.rect(14, 16, 14, 17, B); p.rect(9, 17, 10, 17, B);
+        p.clear(9, 19);
+      }
+    } else if (look.beard && dir !== 'up') {
       const B = tex.curls({ hair: C.hair, hairLight: C.hairLight });
       if (front) {
         p.rect(9, 14, 9, 18, B); p.rect(22, 14, 22, 18, B);
@@ -1000,6 +1062,79 @@
     }
   };
 
+  // A cottage for a new villager. The seed (their id) picks the colors,
+  // so each new house looks a little different but stays the same.
+  function hashOf(seed) {
+    let h = 2166136261;
+    for (const ch of String(seed)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function cottageDraw(seed, lit) {
+    const h = hashOf(seed);
+    const roofs = [ROOF.mauve, ROOF.plum, ROOF.ink, ROOF.ochre];
+    const walls = [W_CREAM, W_SOFT, W_STONE];
+    const doors = [PLUM, MAUVE, '#9C6B4A', '#4A3D47'];
+    const roofC = roofs[h % 4];
+    const o = { W: 96, H: 88, roofTop: 8, eave: 40, roofInset: 15, ...walls[(h >>> 3) % 3], roof: roofC, thatch: roofC === ROOF.ochre };
+    const p = new Pix(o.W, o.H);
+    p.shadow(48, 86, 46, 3);
+    if ((h >>> 6) % 2) { p.rect(68, 3, 75, 22, '#B9714F'); p.rect(67, 2, 76, 4, '#4A3D47'); }
+    wall(p, o);
+    roof(p, o);
+    const shutters = (h >>> 8) % 2 ? PLUM : null;
+    windowAt(p, 14, 50, 12, 14, lit, { shutters, flowers: true });
+    windowAt(p, 70, 50, 12, 14, lit, { shutters, flowers: true });
+    doorAt(p, 42, 13, 24, 85, doors[(h >>> 10) % 4], {});
+    lanternBracket(p, 56, 64);
+    return { p, door: { x: 48, w: 13 }, lantern: { x: 59, y: 65 } };
+  }
+  function cottage(seed) {
+    const day = cottageDraw(seed, false), lit = cottageDraw(seed, true);
+    day.p.outline(INK); lit.p.outline(INK);
+    const c = canvas(day.p.w * 2, day.p.h);
+    const ctx = c.getContext('2d');
+    day.p.drawTo(ctx, 0, 0);
+    lit.p.drawTo(ctx, day.p.w, 0);
+    return { canvas: c, frameWidth: day.p.w, frameHeight: day.p.h, door: day.door, lantern: day.lantern };
+  }
+
+  // An open plot: a staked garden bed with a little sign and one sprout,
+  // waiting for a new villager's house.
+  function openPlot() {
+    const w = 88, h = 52;
+    const p = new Pix(w, h);
+    p.rect(6, 14, 81, 45, '#8A6647');
+    p.rect(7, 15, 80, 44, (x, y) => ((y - 15) % 4 === 3 ? '#A07A58' : '#B78C66'));
+    for (let x = 4; x <= 83; x++) if (x % 3) { p.set(x, 12, '#F4EAD8'); p.set(x, 47, '#F4EAD8'); }
+    for (let y = 12; y <= 47; y++) if (y % 3) { p.set(4, y, '#F4EAD8'); p.set(83, y, '#F4EAD8'); }
+    const top = new Pix(w, h);
+    [[3, 7], [82, 7], [3, 42], [82, 42]].forEach(([x, y]) => top.rect(x, y, x + 1, y + 6, '#9C6B4A'));
+    top.rect(43, 27, 44, 32, '#6C8556'); top.rect(40, 24, 42, 26, '#86A06C'); top.rect(45, 23, 47, 25, '#86A06C');
+    top.rect(14, 31, 15, 44, '#7E5238');
+    top.rect(8, 22, 21, 31, '#9C6B4A'); top.rect(9, 23, 20, 30, '#FBF4E8');
+    top.rect(14, 24, 15, 29, MAUVE); top.rect(12, 26, 17, 27, MAUVE);
+    top.outline(INK);
+    p.stamp(top, 0, 0);
+    const c = canvas(w, h);
+    p.drawTo(c.getContext('2d'), 0, 0);
+    return { canvas: c, frameWidth: w, frameHeight: h };
+  }
+
+  // A starting look for a new villager, picked from their id.
+  function autoLook(seed) {
+    const h = hashOf(seed + ':look');
+    const pick = (arr, k) => arr[((h >>> (k * 4)) & 0xff) % arr.length];
+    return {
+      skin: pick(['#5A3825', '#4A2C1F', '#7A4A30', '#85513A', '#A86A40', '#BE875E', '#E3B48C', '#F2D3C0'], 0),
+      hair: pick(['#1E1719', '#2A1D1F', '#3A2720', '#2E211C'], 1),
+      hairStyle: pick(['locs', 'afro', 'braids', 'puffs', 'twists', 'waves', 'bob', 'straight', 'wavy', 'bun', 'cornrows', 'centerbob'], 2),
+      top: pick(['#6F4A68', '#8FA58A', '#C97B63', '#5E6B86', '#A9779E', '#D9A752', '#F3E9D8'], 3),
+      bottom: pick(['#3D3139', '#4A3A44', '#5A4E58'], 4),
+      legs: 'pants',
+      accent: OCHRE
+    };
+  }
+
   function building(id) {
     const draw = BUILDINGS[id];
     if (!draw) return null;
@@ -1218,6 +1353,7 @@
 
   window.Placeholders = {
     hairStyles: Object.keys(HAIR),
+    cottage, openPlot, autoLook,
     characterSheet, building, fountain, tree, lamp, bellPost, exclaim, lantern, ground,
     // exposed for the art guide pages
     _Pix: Pix

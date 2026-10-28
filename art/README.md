@@ -23,6 +23,7 @@ everything lined up.
 | Designer Assistant | `designer-assistant.png` |
 | Web Designer | `web-designer.png` |
 | Operations Manager | `operations-manager.png` |
+| A villager hired later | its id, like `copywriter.png` |
 
 **Size: 768 × 1024 pixels.** That's a grid of 3 columns and 4 rows, each
 square 256 × 256.
@@ -65,6 +66,7 @@ the size of the placeholders now.
 | Library | `library.png` | 768 × 704 |
 | Shopfront | `shopfront.png` | 768 × 704 |
 | Bank | `bank.png` | 832 × 736 |
+| A hired villager's house | its house name in lowercase with hyphens, like `print-shop.png` | 768 × 704 |
 
 - Seen from the front and a little above, like the placeholders.
 - **Front door at the bottom middle.** Villagers walk to the bottom middle
@@ -91,9 +93,10 @@ Bottom of the image = the bottom of the basin. Guide:
 
 | What | File name | Size (pixels) |
 | --- | --- | --- |
-| The whole village ground | `ground.png` | 2560 × 2360 |
+| The whole village ground | `ground.png` | 2560 × 3080 |
 
-Paint only the grass, footpaths and the round stone square. Buildings,
+Paint only the grass, footpaths, the round stone square and the south
+lane (the open plots can be plain grass or garden beds). Buildings,
 trees and the fountain are separate and get placed on top. The guide
 `art/templates/map/ground-guide.png` shows where everything lands. This file
 can be a normal PNG (no transparency needed).

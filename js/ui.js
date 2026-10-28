@@ -10,7 +10,8 @@
   const STATUS_TEXT = {
     working: (v) => 'Working inside the ' + v.houseName,
     resting: () => 'Resting in the yard',
-    waiting: () => 'Waiting on Amber'
+    waiting: () => 'Waiting on Amber',
+    retired: () => 'Retired, kept for history'
   };
 
   let handlers = {};
@@ -50,7 +51,9 @@
   function showCard(v) {
     const card = $('card');
     $('card-name').textContent = v.name;
-    $('card-role').textContent = v.about ? v.about + ' · ' + v.houseName : v.houseName;
+    $('card-role').textContent = v.does ? v.does + ' · ' + v.houseName : v.houseName;
+    $('card-doesnt').textContent = v.doesnt ? 'Doesn’t: ' + v.doesnt : '';
+    $('card-doesnt').hidden = !v.doesnt;
     const pill = $('card-status');
     pill.className = 'status-pill status-' + v.status;
     pill.textContent = STATUS_TEXT[v.status](v) + (v.statusNote ? ' (' + v.statusNote + ')' : '');

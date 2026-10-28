@@ -257,6 +257,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-wrap: balance;
 }
 .card-role { margin: 2px 0 0; color: var(--ink-soft); font-size: 14px; line-height: 1.35; }
+.card-doesnt { margin: 2px 0 0; color: var(--ink-soft); font-size: 13.5px; line-height: 1.35; font-style: italic; }
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -271,6 +272,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .status-working { background: var(--ink); color: var(--cream); }
 .status-resting { background: var(--mauve-soft); color: var(--ink); }
 .status-waiting { background: var(--mauve); color: var(--ink); }
+.status-retired { background: #D9D0D6; color: var(--ink); border-style: dashed; }
 .status-waiting::before {
   content: "!";
   display: grid;
@@ -374,6 +376,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .controls p { margin: 0; font-size: 14.5px; line-height: 1.45; }
 .about-bell { margin: 0 0 18px; font-size: 14.5px; line-height: 1.45; }
+.about-plots { margin: -6px 0 16px; color: var(--ink-soft); font-size: 14.5px; line-height: 1.45; }
 .primary-btn {
   padding: 12px 22px;
   border: 2px solid var(--ink);

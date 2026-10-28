@@ -1,9 +1,10 @@
 {
-  "_how_to_edit": "Change the words between quotes, then save. status must be one of: working, resting, waiting. working = goes inside its house. resting = lingers in its yard. waiting = waiting on Amber, shows a mauve ! over its head. link = the web address the card opens. Version 1 is not connected to Claude or any API: this file is the only source of statuses.",
+  "_how_to_edit": "Change the words between quotes, then save. status must be one of: working, resting, waiting, retired. working = goes inside its house and lights the lantern. resting = lingers in its yard. waiting = waiting on Amber, shows a mauve ! over its head. retired = leaves the map and its house goes dark; keep the entry for history. link = the web address the card opens. Version 1 is not connected to Claude or any API: this file is the only source of statuses.",
+  "_how_to_hire": "Add a villager only for weekly work no house covers. Copy one villager block below, give it a new id (lowercase words joined by hyphens), and fill in name, house (the house name), does (the job), doesnt (what it does not do), status, doing and link. It moves into the next open plot on the south lane by itself; add \"plot\": 2 to pick a plot. Optional look: \"look\": { \"skinColor\": \"#7A4A30\", \"hairStyle\": \"braids\", \"hairColor\": \"#1E1719\", \"topColor\": \"#8FA58A\", \"pantsColor\": \"#3D3139\" }. To refresh a long role, keep the same id and house and change only the link.",
   "updated": "Oct 28, 2026",
   "amber": {
-    "_how_to_edit": "Change Amber's look here any time. hairStyle can be: locs-ponytail, locs, centerbob, afro, braids, braid, puffs, bun, bob, twists, straight, wavy, waves, cornrows. Colors are hex codes like #1E1719. Set hairEndsColor to a second color to fade the ends (or match hairColor for one color). glasses, hoops, cross and sneakers can be true or false.",
-    "hairStyle": "locs-ponytail",
+    "_how_to_edit": "Change Amber's look here any time. hairStyle can be: locs-bun, locs-ponytail, locs, centerbob, bun, afro, braids, braid, puffs, bob, twists, straight, wavy, waves, cornrows. Colors are hex codes like #1E1719. Set hairEndsColor to a second color to fade the ends (or match hairColor for one color). glasses, hoops, cross and sneakers can be true or false.",
+    "hairStyle": "locs-bun",
     "hairColor": "#1E1719",
     "hairEndsColor": "#1E1719",
     "hairTieColor": "#C99CBB",
@@ -18,59 +19,75 @@
   "villagers": {
     "chief-of-staff": {
       "name": "Chief of Staff",
-      "about": "The coordinator",
+      "house": "Town Hall",
+      "does": "The coordinator",
+      "doesnt": "",
       "status": "working",
-      "doing": "Lining up this week's priorities for the whole village",
-      "link": "https://claude.ai/"
+      "doing": "Keeping Amber's queue and routing asks",
+      "link": "https://claude.ai/code/project/chan_01NwgaNn52Z6MvvZy8BJJtUU"
     },
     "product-designer": {
       "name": "Product Designer",
-      "about": "Printify builds and publishing",
-      "status": "waiting",
-      "doing": "Mug mockups are built in Printify and need your OK to publish",
-      "link": "https://claude.ai/"
-    },
-    "creative-director": {
-      "name": "Creative Director",
-      "about": "Photos, banners and social",
+      "house": "Workshop",
+      "does": "Printify builds and publishing",
+      "doesnt": "",
       "status": "working",
-      "doing": "Shooting banner photos for the fall drop",
-      "link": "https://claude.ai/"
-    },
-    "records-keeper": {
-      "name": "Records Keeper",
-      "about": "Dashboard, prices and profit tracker",
-      "status": "resting",
-      "doing": "Profit tracker is up to date through Monday",
-      "link": "https://claude.ai/"
-    },
-    "researcher": {
-      "name": "Researcher",
-      "about": "Trends, prices and trademarks",
-      "status": "working",
-      "doing": "Checking trademarks on three new phrase ideas",
-      "link": "https://claude.ai/"
+      "doing": "Embroidered couple sets + trinket tray mockups",
+      "link": "https://claude.ai/artifact/XYncAh6E5z7mz7PzNA37gy"
     },
     "designer-assistant": {
       "name": "Designer Assistant",
-      "about": "Concept previews and the Idea Board",
+      "house": "Sketch Cottage",
+      "does": "Concept previews and the Idea Board",
+      "doesnt": "",
       "status": "waiting",
-      "doing": "Four concept previews on the Idea Board need your picks",
-      "link": "https://claude.ai/"
+      "doing": "Tray shapes + 4 throw designs",
+      "link": "https://claude.ai/artifact/URtKGxHN4BPj5qwajLzSsn"
+    },
+    "creative-director": {
+      "name": "Creative Director",
+      "house": "Photo Studio",
+      "does": "Photos, banners and social",
+      "doesnt": "",
+      "status": "resting",
+      "doing": "Product photos, print cards, packaging",
+      "link": "https://claude.ai/artifact/CiR74KV2P1VxzmaRcqUgLd"
+    },
+    "records-keeper": {
+      "name": "Records Keeper",
+      "house": "Records Office",
+      "does": "Dashboard, prices and profit tracker",
+      "doesnt": "",
+      "status": "resting",
+      "doing": "Dashboard + profit tracker",
+      "link": "https://claude.ai/artifact/PSvo4MdeZatgaWeKztNy75"
+    },
+    "researcher": {
+      "name": "Researcher",
+      "house": "Library",
+      "does": "Trends, prices and trademarks",
+      "doesnt": "",
+      "status": "working",
+      "doing": "Throw research, gift trends, December verse ideas",
+      "link": "https://claude.ai/artifact/8G1jZJH8pexqNCVoiRh5PK"
     },
     "web-designer": {
       "name": "Web Designer",
-      "about": "The Shopify site",
+      "house": "Shopfront",
+      "does": "The Shopify site",
+      "doesnt": "",
       "status": "resting",
-      "doing": "Homepage refresh is live. Collection pages are next",
-      "link": "https://claude.ai/"
+      "doing": "Shopify site, new menu live behind password",
+      "link": "https://claude.ai/artifact/PSvo4MdeZatgaWeKztNy75"
     },
     "operations-manager": {
       "name": "Operations Manager",
-      "about": "LLC and licenses",
-      "status": "working",
-      "doing": "Gathering paperwork for the business license renewal",
-      "link": "https://claude.ai/"
+      "house": "Bank",
+      "does": "LLC and licenses",
+      "doesnt": "",
+      "status": "waiting",
+      "doing": "LLC payment ($425 by Oct 31)",
+      "link": "https://claude.ai/code/project/chan_01NwgaNn52Z6MvvZy8BJJtUU"
     }
   }
 }

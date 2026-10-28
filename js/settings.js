@@ -8,7 +8,7 @@
 // =============================================================
 
 window.VILLAGE_SETTINGS = {
-  world: { width: 1280, height: 1180 },
+  world: { width: 1280, height: 1540 },
 
   // The fountain sits in the middle of the round stone square.
   fountain: { x: 640, y: 640 },
@@ -41,8 +41,21 @@ window.VILLAGE_SETTINGS = {
     [[545, 715], [495, 790], [482, 900], [482, 985], [505, 1030], [565, 1064], [640, 1066]],
     [[735, 715], [785, 790], [798, 900], [798, 985], [775, 1030], [715, 1064], [640, 1066]],
     [[330, 962], [400, 992], [482, 990]],
-    [[950, 962], [880, 992], [798, 990]]
+    [[950, 962], [880, 992], [798, 990]],
+    [[640, 1066], [640, 1472]],
+    [[70, 1472], [1210, 1472]]
   ],
+
+  // Open plots on the lane south of the Bank. A new villager added in
+  // village.json moves into the next open plot (or the plot number it
+  // names) and a house appears there. Add more plots here if needed.
+  plots: [
+    { x: 190, y: 1430, yard: 'right' },
+    { x: 470, y: 1430, yard: 'left' },
+    { x: 810, y: 1430, yard: 'right' },
+    { x: 1090, y: 1430, yard: 'left' }
+  ],
+  plotSize: { w: 192, h: 176 },
 
   // The bell post next to the Town Hall. Ringing it calls a meeting.
   bell: { x: 752, y: 392 },
@@ -79,7 +92,7 @@ window.VILLAGE_SETTINGS = {
   // tousled, wavy.
   villagers: [
     { id: 'chief-of-staff', house: 'town-hall',
-      look: { skin: '#5A3825', hair: '#2A1D1F', hairStyle: 'locs', accent: '#D9A752',
+      look: { skin: '#5A3825', hair: '#2A1D1F', hairStyle: 'locs-short', accent: '#D9A752', beard: 'short',
               top: '#3D3139', inner: '#A9779E', bottom: '#3D3139', legs: 'pants', item: 'clipboard' } },
     { id: 'product-designer', house: 'workshop',
       look: { skin: '#BE875E', hair: '#2A1E1A', hairStyle: 'wavy', mustache: true,
@@ -104,13 +117,13 @@ window.VILLAGE_SETTINGS = {
               top: '#5A4E58', sleeves: '#F3E9D8', inner: '#F3E9D8', bottom: '#3D3139', legs: 'pants', item: 'briefcase' } }
   ],
 
-  // Amber: black locs in a high ponytail, dark half-rim glasses, silver
+  // Amber: black locs in a high bun, dark half-rim glasses, silver
   // hoops, a small silver cross, mustard blazer over a brown top, white
   // crew socks and red high-top sneakers. Amber can change her hair and
   // outfit colors any time in village.json (the "amber" section).
   player: {
     id: 'amber',
-    look: { skin: '#87553A', hair: '#1E1719', hairTip: '#1E1719', hairStyle: 'locs-ponytail', accent: '#C99CBB',
+    look: { skin: '#87553A', hair: '#1E1719', hairTip: '#1E1719', hairStyle: 'locs-bun', accent: '#C99CBB',
             glasses: '#33293A', glassesStyle: 'halfrim', hoops: '#DCD6DF', cross: '#E8E4EC',
             top: '#D9A12E', inner: '#5A3A2A', openJacket: true, bottom: '#2F2A30', legs: 'pants',
             socks: '#F6F1EC', sneakers: true }
