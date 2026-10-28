@@ -1,5 +1,5 @@
 {
-  "_how_to_edit": "Change the words between quotes, then save. status must be one of: working, resting, waiting, retired. working = goes inside its house and lights the lantern. resting = lingers in its yard. waiting = waiting on Amber, shows a mauve ! over its head. retired = leaves the map and its house goes dark; keep the entry for history. link = the web address the card opens. Version 1 is not connected to Claude or any API: this file is the only source of statuses.",
+  "_how_to_edit": "Change the words between quotes, then save. status must be one of: working, resting, waiting, retired. working = goes inside its house and lights the lantern. resting = lingers in its yard. waiting = waiting on Amber, shows a mauve ! over its head. retired = leaves the map and its house goes dark; keep the entry for history. link = the web address the card opens. session (optional) = a Claude Code session link (https://claude.ai/code/session_...): with Amber's OK, that villager's status comes straight from the session, and its card can send the session a note; if the session link stops answering, the card falls back to the status typed here and to link. Every other villager is not connected to Claude or any API: this file is their only source of statuses.",
   "_how_to_hire": "Add a villager only for weekly work no house covers. Copy one villager block below, give it a new id (lowercase words joined by hyphens), and fill in name, house (the house name), does (the job), doesnt (what it does not do), status, doing and link. It moves into the next open plot on the south lane by itself; add \"plot\": 2 to pick a plot. Optional look: \"look\": { \"skinColor\": \"#7A4A30\", \"hairStyle\": \"braids\", \"hairColor\": \"#1E1719\", \"topColor\": \"#8FA58A\", \"pantsColor\": \"#3D3139\" }. To refresh a long role, keep the same id and house and change only the link.",
   "updated": "Oct 28, 2026",
   "amber": {
@@ -24,7 +24,8 @@
       "doesnt": "Doesn't do the work itself; routes it to the right house.",
       "status": "working",
       "doing": "Keeping Amber's queue and routing asks",
-      "link": "https://claude.ai/code/project/chan_01NwgaNn52Z6MvvZy8BJJtUU"
+      "link": "https://claude.ai/code/project/chan_01NwgaNn52Z6MvvZy8BJJtUU",
+      "session": "https://claude.ai/code/session_01SFhWs7CpdBcfbvA8CdKVZe"
     },
     "product-designer": {
       "name": "Product Designer",

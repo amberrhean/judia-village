@@ -10,6 +10,7 @@
   const P = window.Placeholders;
   const UI = window.VillageUI;
   const ROOMS = window.VillageRooms || {};
+  const Live = window.VillageLive || null;
   const DPR = Math.min(window.devicePixelRatio || 1, 3);
   const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let TOUCH = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -611,6 +612,7 @@
           statusNote: raw.status && !status ? 'status "' + raw.status + '" not recognized' : '',
           doing: raw.doing || (this.villageOk ? '' : 'village.json did not load, so there is no status yet.'),
           link: safeLink(raw.link),
+          session: safeLink(raw.session),
           houseName: pp.house.name,
           updated
         };
@@ -629,6 +631,8 @@
         // everyone starts at home: at the door, on the doorstep or in the yard
         const [sx, sy] = info.status === 'working' ? [pp.house.door.x, pp.house.door.y]
           : info.status === 'waiting' ? pp.house.doorstep : this.randomYardSpot(pp.house);
+        // what village.json says, kept for when a live session can't be reached
+        info.typed = { status: info.status, doing: info.doing, statusNote: info.statusNote };
         const villager = new Villager(this, info, look, pp.house, sx, sy);
         villager.meetingSpot = slots[this.villagers.length];
         this.villagers.push(villager);
@@ -644,6 +648,13 @@
 
       if (!this.villageOk) {
         UI.toast('Couldn’t read village.json, so everyone is shown as resting. Open the village from its preview link rather than from the file on your computer.', 7000);
+      }
+
+      // villagers linked to a Claude Code session can show it live (js/live.js)
+      const liveOnes = Live ? this.villagers.filter((v) => Live.sessionIdOf(v.info.session)) : [];
+      if (liveOnes.length) {
+        Live.init({ onChange: (id, state) => this.applyLive(id, state) });
+        liveOnes.forEach((v) => Live.watch(v.info.id, v.info.session));
       }
 
       this.setupInput();
@@ -886,6 +897,34 @@
       if (this.cardTarget) this.cardTarget.stopTalking();
       this.cardTarget = null;
       UI.hideCard();
+    }
+
+    // A live villager's session reported in (see js/live.js): act it out,
+    // or go back to the status typed in village.json.
+    applyLive(id, live) {
+      const v = this.villagers.find((q) => q.info.id === id);
+      if (!v) return;
+      const info = v.info, before = info.status;
+      info.live = live;
+      const isLive = (q) => q.info.live && (q.info.live.state === 'live' || q.info.live.state === 'stale') && q.info.live.status;
+      if (isLive(v)) {
+        info.status = live.status;
+        info.doing = live.doing || info.typed.doing;
+        info.statusNote = live.failed ? 'the last turn hit a problem' : '';
+      } else Object.assign(info, info.typed);
+      if (info.status !== before && v.state !== 'talking' && v.state !== 'entering') v.resume();
+      UI.setWaiting(this.villagers.filter((q) => q.status === 'waiting').length);
+      UI.setLiveNames(this.villagers.filter(isLive).map((q) => q.info.name));
+      if (UI.cardOpen() && this.cardTarget === v) { UI.showCard(info); this.syncScreen(); }
+    }
+
+    // While Amber types a note, the game's keys stand down.
+    setTyping(on) {
+      const kb = this.input.keyboard;
+      if (!kb) return;
+      kb.enabled = !on;
+      if (on) kb.disableGlobalCapture(); else kb.enableGlobalCapture();
+      kb.resetKeys();
     }
 
     toggleMeeting() {
@@ -1270,7 +1309,18 @@
           if (h && ROOMS[h.id]) scene.goInside(h);
         }
       },
-      onAboutClose: () => {}
+      onAboutClose: () => {},
+      onLiveButton: (id, action) => {
+        if (!Live) return;
+        if (action === 'reopen') {
+          Live.reopen(id).then((ok) => { if (!ok) UI.toast('Turn live status back on from this page’s Permissions menu.', 4200); });
+        } else Live.connect(id);
+      },
+      onNote: (id, text) => (Live ? Live.send(id, text) : Promise.reject({ code: 'not_granted' })),
+      onTyping: (typing) => {
+        const scene = game && game.scene.getScene('village');
+        if (scene && scene.input) scene.setTyping(typing);
+      }
     });
     const fonts = Promise.all([
       document.fonts ? document.fonts.load('600 12px Inter') : null,

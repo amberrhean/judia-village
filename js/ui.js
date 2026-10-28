@@ -29,6 +29,22 @@
     $('waiting-btn').addEventListener('click', () => handlers.onWaiting && handlers.onWaiting());
     $('door-btn').addEventListener('click', () => handlers.onDoor && handlers.onDoor());
     $('about').addEventListener('click', (e) => { if (e.target === $('about')) hideAbout(); });
+    // live villagers: the connect button and the note box
+    $('card-live-btn').addEventListener('click', () => {
+      const id = $('card').dataset.id;
+      if (id && handlers.onLiveButton) handlers.onLiveButton(id, $('card-live-btn').dataset.action);
+    });
+    $('card-note').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendNote();
+    });
+    const note = $('card-note-text');
+    note.addEventListener('focus', () => handlers.onTyping && handlers.onTyping(true));
+    note.addEventListener('blur', () => handlers.onTyping && handlers.onTyping(false));
+    note.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); note.blur(); }
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendNote(); }
+    });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !$('about').hidden) { e.preventDefault(); hideAbout(); }
     });
@@ -53,8 +69,65 @@
   }
 
   // ---------- talk card ----------
+  function ago(t) {
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 1 ? 'just now' : m === 1 ? '1 minute ago' : m < 60 ? m + ' minutes ago' : 'over an hour ago';
+  }
+  // What the card says about a villager linked to a Claude Code session.
+  function showLive(v) {
+    const L = v.live, box = $('card-live'), btn = $('card-live-btn');
+    const live = !!(L && (L.state === 'live' || L.state === 'stale'));
+    box.hidden = !v.session || !L || L.state === 'off' && !L.message;
+    btn.hidden = true;
+    let text = '';
+    if (L) {
+      if (L.state === 'live') text = 'Live from the Claude Code session, checked ' + ago(L.checkedAt) + '.';
+      else if (L.state === 'stale') text = 'Live, but the latest check didn’t go through. This is from ' + ago(L.checkedAt) + '.';
+      else if (L.state === 'checking') text = 'Checking the session…';
+      else if (L.state === 'connect') { text = 'See this status straight from the Claude Code session.'; btn.textContent = 'Show live status'; btn.dataset.action = 'connect'; btn.hidden = false; }
+      else if (L.state === 'denied') { text = 'Live status is turned off for this page.'; btn.textContent = 'Turn it on'; btn.dataset.action = 'reopen'; btn.hidden = false; }
+      else if (L.state === 'gone') text = 'The session link no longer answers, so this card shows the typed status and opens the project. Ask for the new session link.';
+      else text = L.message || '';
+    }
+    box.classList.toggle('is-live', live);
+    $('card-live-text').textContent = text;
+    $('card-note').hidden = !live;
+    $('card-note-text').placeholder = 'Write a note to ' + v.name;
+    $('card-foot').hidden = live;
+  }
+  async function sendNote() {
+    const id = $('card').dataset.id, note = $('card-note-text'), status = $('card-note-status'), btn = $('card-note-send');
+    const text = note.value.trim();
+    if (!id || !text || !handlers.onNote || btn.disabled) return;
+    btn.disabled = true;
+    status.textContent = 'Sending…';
+    status.className = 'card-note-status';
+    try {
+      await handlers.onNote(id, text);
+      note.value = '';
+      status.textContent = 'Sent. The answer shows up in the session, and the status here updates within a minute.';
+      status.classList.add('ok');
+    } catch (err) {
+      const code = err && err.code;
+      status.textContent =
+        code === 'server_unavailable' || code === 'upstream_error' || code === 'cancelled'
+          ? 'Couldn’t confirm it was sent. Check the session before sending it again.'
+          : code === 'approval_required' || code === 'consent_required'
+            ? 'Sending needs your OK. Press Send again and allow it.'
+            : code === 'not_in_manifest' || code === 'blocked_by_policy'
+              ? 'Sending notes is turned off for this page.'
+              : code === 'tool_error'
+                ? 'The session didn’t accept the note. Open the session to reply there.'
+                : 'The note didn’t go through. Open the session to reply there.';
+      status.classList.add('err');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
   function showCard(v) {
     const card = $('card');
+    if (card.dataset.id !== v.id) { $('card-note-text').value = ''; $('card-note-status').textContent = ''; }
     $('card-name').textContent = v.name;
     $('card-role').textContent = v.does ? v.does + ' · ' + v.houseName : v.houseName;
     // "doesnt" can be written as a full sentence ("Doesn't do photos...") or just the list
@@ -66,11 +139,15 @@
     pill.textContent = STATUS_TEXT[v.status](v) + (v.statusNote ? ' (' + v.statusNote + ')' : '');
     $('card-doing').textContent = v.doing || 'Nothing written yet.';
     const link = $('card-link');
-    if (v.link) {
-      link.href = v.link;
+    // a live villager's card opens the session itself; otherwise the usual link
+    const live = v.live && (v.live.state === 'live' || v.live.state === 'stale');
+    const href = live ? v.session : v.link;
+    $('card-link-label').textContent = live ? 'Open the session' : 'Open link';
+    if (href) {
+      link.href = href;
       link.hidden = false;
       let host = '';
-      try { host = new URL(v.link).hostname.replace(/^www\./, ''); } catch (e) { /* ignore */ }
+      try { host = new URL(href).hostname.replace(/^www\./, ''); } catch (e) { /* ignore */ }
       $('card-link-host').textContent = host;
       $('card-nolink').hidden = true;
     } else {
@@ -79,6 +156,7 @@
     }
     $('card-updated').textContent = v.updated || 'date not set';
     drawPortrait(v.portrait);
+    showLive(v);
     card.hidden = false;
     card.dataset.id = v.id;
   }
@@ -165,6 +243,16 @@
     const h = $('hint');
     if (h.textContent !== text) h.textContent = text;
   }
+  // The title card's second line: say which villagers are live.
+  function setLiveNames(names) {
+    $('title-sub').innerHTML = '';
+    const tag = document.createElement('span');
+    tag.className = 'v1-tag';
+    tag.textContent = names.length ? 'Pilot' : 'Version 1';
+    $('title-sub').append(tag, ' ' + (names.length
+      ? names.join(' and ') + (names.length === 1 ? ' is' : ' are') + ' live from Claude Code. Everyone else is typed by hand in village.json.'
+      : 'Not live. Statuses are typed by hand in village.json.'));
+  }
   function setUpdated(text) {
     $('updated-text').textContent = text || 'date not set';
   }
@@ -192,7 +280,7 @@
 
   window.VillageUI = {
     init, showAbout, hideAbout, aboutOpen, aboutJustClosed, firstVisit, placeDoorButton,
-    showCard, hideCard, cardOpen, placeCard,
+    showCard, hideCard, cardOpen, placeCard, setLiveNames,
     placeMeetingButton, setMeeting, setWaiting, setHint, setUpdated, toast, legendArt
   };
 })();

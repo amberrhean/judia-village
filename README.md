@@ -4,10 +4,12 @@ A small, cozy browser game. Each of Amber's Claude helpers lives in a
 little village, in the house that matches its job, and acts out what it's
 up to. You walk around as Amber and stop by to see what each one is doing.
 
-> **Version 1 is not live.** It is not connected to Claude, to Amber's
-> Claude threads or to any API. Every status comes from one file,
-> `village.json`, that Amber (or Claude) edits by hand. The game says this
-> on screen too.
+> **Mostly not live.** Statuses come from one file, `village.json`, that
+> Amber (or Claude) edits by hand. The one exception is a pilot: a
+> villager linked to a Claude Code session (the Chief of Staff, for now)
+> can show its status straight from that session, once Amber allows it,
+> and its card can send the session a note. See "Live villagers (pilot)"
+> below. The game says all this on screen too.
 
 ## Who lives where
 
@@ -71,6 +73,34 @@ them back.
 
 Each card shows the villager's role, status, what they're doing now and a
 link, all from `village.json`.
+
+## Live villagers (pilot)
+
+A villager whose entry in `village.json` has a `session` link (a Claude
+Code session, like `https://claude.ai/code/session_...`) can go live.
+Right now that's the Chief of Staff.
+
+- **The first time:** open the Chief of Staff's card and tap **Show
+  live status**. claude.ai asks whether this page may use your Claude
+  Code Remote connector. Say yes once; later visits go live by
+  themselves.
+- **What you see:** the status comes from the session itself and
+  refreshes every minute. Working means inside the Town Hall. Needs you
+  means the mauve **!**, with exactly what it's waiting for. Done means
+  out in the yard, with what it just finished. The title card says
+  who's live.
+- **Send a note:** type in the card's note box and press **Send**. The
+  note reaches the session marked "A note from Amber, sent from the
+  judia village". Approvals, like saying yes to publish, still happen in
+  the thread itself. **Open the session** takes you there.
+- **If the session changes:** sessions get swapped for fresh ones now
+  and then. When the link stops answering, the card says so, shows the
+  status typed in `village.json` and opens the project link instead.
+  Put the new link in the villager's `session` field (or ask Claude to),
+  then ask Claude to republish.
+- **Privacy:** the page reads the session as whoever is looking at it,
+  with their own Claude account, and saves nothing into the page. Someone
+  you share the page with can't see or message your sessions.
 
 ## Updating a status
 

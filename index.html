@@ -17,7 +17,7 @@
   <div class="hud-top">
   <header class="title-card">
     <h1>the judia village</h1>
-    <p class="title-sub"><span class="v1-tag">Version 1</span> Not live. Statuses are typed by hand in village.json.</p>
+    <p class="title-sub" id="title-sub"><span class="v1-tag">Version 1</span> Not live. Statuses are typed by hand in village.json.</p>
     <p class="title-updated">Last updated <span id="updated-text">…</span></p>
     <button id="about-btn" class="text-btn" type="button">How it works</button>
   </header>
@@ -52,11 +52,24 @@
     <p id="card-status" class="status-pill"></p>
     <p class="doing-label">Doing now</p>
     <p id="card-doing" class="doing"></p>
-    <a id="card-link" class="card-link" target="_blank" rel="noopener noreferrer">Open link <span id="card-link-host" class="link-host"></span>
+    <div id="card-live" class="card-live" hidden>
+      <p id="card-live-text" class="card-live-text"></p>
+      <button id="card-live-btn" class="text-btn card-live-btn" type="button" hidden></button>
+    </div>
+    <form id="card-note" class="card-note" hidden>
+      <label for="card-note-text" class="doing-label">Send a note</label>
+      <textarea id="card-note-text" rows="2" maxlength="2000"></textarea>
+      <div class="card-note-row">
+        <span class="card-note-hint">Approvals still happen in the thread.</span>
+        <button id="card-note-send" class="note-send" type="submit">Send</button>
+      </div>
+      <p id="card-note-status" class="card-note-status" role="status"></p>
+    </form>
+    <a id="card-link" class="card-link" target="_blank" rel="noopener noreferrer"><span id="card-link-label">Open link</span> <span id="card-link-host" class="link-host"></span>
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3h7v7M13 3L4 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
     <p id="card-nolink" class="card-nolink" hidden>No link yet. Add one in village.json.</p>
-    <p class="card-foot">Typed by hand in village.json, updated <span id="card-updated"></span>. Not live.</p>
+    <p class="card-foot" id="card-foot">Typed by hand in village.json, updated <span id="card-updated"></span>. Not live.</p>
   </article>
 
   <div id="about" class="about" hidden role="dialog" aria-modal="true" aria-labelledby="about-title">
@@ -71,8 +84,8 @@
       </ul>
       <p class="about-plots">Open plots on the south lane wait for new villagers. Add one to village.json and a house appears.</p>
       <div class="not-live">
-        <strong>Version 1 is not live.</strong>
-        It is not connected to Claude, your threads or any API. Every status comes from one file, village.json, that you or Claude update by hand.
+        <strong>Mostly not live.</strong>
+        Statuses come from one file, village.json, that you or Claude update by hand. The one exception is a villager linked to a Claude Code session (the Chief of Staff, for now): with your OK, its status comes straight from that session, and you can send it a note from its card.
       </div>
       <div class="controls">
         <div><h3>On a computer</h3><p>Arrow keys or WASD to walk. T to talk. E to go inside a house. Esc to close a card or step back outside.</p></div>
@@ -90,6 +103,7 @@
 <script src="js/settings.js"></script>
 <script src="js/placeholders.js"></script>
 <script src="js/rooms.js"></script>
+<script src="js/live.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/game.js"></script>
 </body>
