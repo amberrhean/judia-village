@@ -102,10 +102,13 @@ window.VILLAGE_SETTINGS = {
   // hairStyle options: locs, afro (big curls), twists, fade, braids,
   // puffs, cornrows, waves, bun, straight, bob, braid (one side braid),
   // tousled, wavy.
+  // Outfit extras: openJacket (with inner), hoodie, buttons, apron,
+  // overalls, dress, bowtie, item (clipboard, book, camera, briefcase,
+  // pencil), hands: 'pockets'.
   villagers: [
     { id: 'chief-of-staff', house: 'town-hall',
       look: { skin: '#5A3825', hair: '#2A1D1F', hairStyle: 'locs-short', accent: '#D9A752', beard: 'short',
-              top: '#3D3139', inner: '#A9779E', bottom: '#3D3139', legs: 'pants', item: 'clipboard' } },
+              top: '#3D3139', inner: '#A9779E', openJacket: true, bottom: '#3D3139', legs: 'pants', item: 'clipboard' } },
     { id: 'product-designer', house: 'workshop',
       look: { skin: '#BE875E', hair: '#2A1E1A', hairStyle: 'wavy', mustache: true,
               top: '#6F4A68', apron: '#F3E9D8', bottom: '#4A3A44', legs: 'pants' } },
@@ -123,10 +126,10 @@ window.VILLAGE_SETTINGS = {
               top: '#F3E9D8', overalls: '#C97B63', bottom: '#C97B63', legs: 'pants', item: 'pencil' } },
     { id: 'web-designer', house: 'shopfront',
       look: { skin: '#85513A', hair: '#221919', hairStyle: 'cornrows', headphones: true,
-              top: '#5E6B86', bottom: '#3D3139', legs: 'pants' } },
+              top: '#5E6B86', hoodie: true, bottom: '#3D3139', legs: 'pants' } },
     { id: 'operations-manager', house: 'bank',
       look: { skin: '#4A2C1F', hair: '#1E1617', hairStyle: 'waves', bowtie: '#A9779E',
-              top: '#5A4E58', sleeves: '#F3E9D8', inner: '#F3E9D8', bottom: '#3D3139', legs: 'pants', item: 'briefcase' } }
+              top: '#5A4E58', sleeves: '#F3E9D8', inner: '#F3E9D8', buttons: true, bottom: '#3D3139', legs: 'pants', item: 'briefcase' } }
   ],
 
   // Amber: black locs in a high bun, dark half-rim glasses, silver
@@ -138,6 +141,6 @@ window.VILLAGE_SETTINGS = {
     look: { skin: '#87553A', hair: '#1E1719', hairTip: '#1E1719', hairStyle: 'locs-bun', accent: '#C99CBB',
             glasses: '#33293A', glassesStyle: 'halfrim', hoops: '#DCD6DF', cross: '#E8E4EC',
             top: '#D9A12E', inner: '#5A3A2A', openJacket: true, bottom: '#2F2A30', legs: 'pants',
-            socks: '#F6F1EC', sneakers: true }
+            socks: '#F6F1EC', sneakers: true, hands: 'pockets' }
   }
 };

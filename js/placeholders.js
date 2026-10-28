@@ -1,7 +1,7 @@
 // =============================================================
 // THE JUDIA VILLAGE: PLACEHOLDER ART
 // Everything here is drawn in code as small pixel pictures, then
-// shown at 2x size (people are refined to twice the detail instead).
+// shown at 2x size (people are drawn at full size, with finer pixels).
 // When a real art file is in /art, the game uses that instead and
 // skips the matching drawing below.
 // =============================================================
@@ -167,10 +167,11 @@
 
   // =============================================================
   // CHARACTERS
-  // Each figure is drawn at 32 x 36 pixels, then refined to 64 x 72 (see
-  // refine below). A sheet is 3 columns x 4 rows of frames.
+  // People are drawn on a 64 x 72 grid (see "people at the finer size"
+  // below); hairstyles are drawn at 32 x 36 and doubled.
+  // A sheet is 3 columns x 4 rows of frames.
   // Rows: facing down, left, right, up. Columns: step, stand, step.
-  // Feet touch the ground 4 pixels above the bottom of each 64 x 72 frame.
+  // Feet touch the ground 4 pixels above the bottom of each frame.
   // =============================================================
   const FW = 32, FH = 36;
 
@@ -555,232 +556,326 @@
     }
   };
 
-  // Shoes: plain, or two-tone high-top sneakers (red top, white sole).
-  function shoe(p, C, x0, x1, top) {
-    if (C.sneakers) {
-      p.rect(x0, top, x1, top, '#B8383F');
-      p.rect(x0, top + 1, x1, top + 1, '#F6F1EC');
-      p.set(x0, top, '#2B2129');
-    } else p.rect(x0, top, x1, top + 1, C.shoes);
-  }
-  function leg(p, C, x0, x1, top, bottom, color) {
-    p.rect(x0, top, x1, bottom, color);
-    if (C.socks) p.rect(x0, bottom, x1, bottom, C.socks);
-  }
+  // ---------- people at the finer size ----------
+  // Figures are drawn straight onto a 64 x 72 grid, one drawing pixel per
+  // village pixel, so they match the grain of the painted houses. Only the
+  // hairstyles above are drawn at 32 x 36; they are doubled with
+  // smoothing (scale2x) and laid over the head. The middle is x = 31.5,
+  // the head fills x 18-45 and y 16-39, and the feet stand on y = 68.
+  const W2 = FW * 2, H2 = FH * 2;
+  const GLINT = '#FFFDF7';
 
-  function legsFront(p, C, step) {
-    const liftL = step === 1 ? 1 : 0;
-    const liftR = step === -1 ? 1 : 0;
-    leg(p, C, 12, 14, 30, 31 - liftL, C.legs);
-    shoe(p, C, 12, 14, 32 - liftL);
-    leg(p, C, 17, 19, 30, 31 - liftR, C.legs);
-    shoe(p, C, 17, 19, 32 - liftR);
-  }
-
-  function legsSide(p, C, step) {
-    if (step === 0) {
-      leg(p, C, 14, 17, 30, 31, C.legs);
-      shoe(p, C, 13, 17, 32);
-      return;
+  // A filled rectangle with rounded corners.
+  function rrect(q, x0, y0, x1, y1, r, c) {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const dx = Math.max(x0 + r - x, 0, x - (x1 - r)), dy = Math.max(y0 + r - y, 0, y - (y1 - r));
+        if (dx * dx + dy * dy <= r * r + 0.5) q.paint(x, y, c);
+      }
     }
-    const frontC = step === -1 ? C.legs : C.legsShade;
-    const backC = step === -1 ? C.legsShade : C.legs;
-    leg(p, C, 17, 19, 30, 31, backC);
-    shoe(p, C, 17, 20, 32);
-    leg(p, C, 11, 13, 30, 31, frontC);
-    shoe(p, C, 10, 13, 32);
+  }
+  // Recolor only what's already drawn (for shading inside a shape).
+  function tint(q, x0, y0, x1, y1, c) {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (q.on(x, y)) q.set(x, y, c);
+  }
+  function line(q, x0, y0, x1, y1, c) {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+    for (let i = 0; i <= n; i++) q.set(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), c);
   }
 
-  function bodyFront(p, look, C, back) {
-    // torso and arms
-    p.rect(10, 20, 21, 26, C.top);
-    p.rect(10, 21, 10, 26, C.topShade); p.rect(21, 21, 21, 26, C.topShade);
-    p.rect(8, 21, 9, 25, C.sleeve); p.rect(22, 21, 23, 25, C.sleeve);
-    p.rect(8, 25, 9, 25, C.sleeveShade); p.rect(22, 25, 23, 25, C.sleeveShade);
-    p.rect(8, 26, 9, 26, C.skin); p.rect(22, 26, 23, 26, C.skin);
-    // bottoms
-    if (look.dress) {
-      p.rect(10, 26, 21, 29, C.bottom);
-      p.rect(10, 29, 21, 29, C.bottomShade);
+  // Shoes: plain, or red high-tops with white soles.
+  function shoe(q, C, x0, x1, top) {
+    if (C.sneakers) {
+      rrect(q, x0, top, x1, top + 3, 1, '#B8383F');
+      q.rect(x0 + 1, top, x1 - 1, top, '#CF5A5F');
+      q.rect(x0, top + 2, x1, top + 3, '#F6F1EC');
+      q.rect(x0 + 1, top + 3, x1 - 1, top + 3, '#DCD3CC');
     } else {
-      p.rect(11, 27, 20, 29, C.bottom);
-      p.rect(20, 27, 20, 29, C.bottomShade);
-      p.rect(15, 28, 16, 29, C.bottomShade);
+      rrect(q, x0, top, x1, top + 3, 1, C.shoes);
+      q.rect(x0 + 1, top, x1 - 1, top, shade(C.shoes, 0.22));
+    }
+  }
+  function leg(q, C, x0, x1, bottom, color) {
+    q.rect(x0, 58, x1, bottom, color);
+    if (C.socks) q.rect(x0, bottom - 1, x1, bottom, C.socks);
+  }
+  function hand(q, C, cx, cy) {
+    q.ellipse(cx, cy, 2.7, 2.4, C.skin);
+    q.set(Math.round(cx + 1), Math.round(cy + 1), C.skinShade);
+  }
+  // A shirt opening shaped like a V: widest at the collar, narrowing down.
+  function vee(q, top, rows, half, color, edge) {
+    for (let i = 0; i < rows; i++) {
+      const hw = Math.max(0, half - Math.floor(i / 2));
+      const l = 31 - hw + 1, r = 32 + hw - 1;
+      q.rect(l, top + i, r, top + i, color);
+      if (edge) { q.set(l - 1, top + i, edge); q.set(r + 1, top + i, edge); }
+    }
+  }
+
+  function bodyFront(q, look, C, back, step) {
+    const T = look.top, Ts = C.topShade;
+    // legs and shoes (one foot lifts a little on each step)
+    const liftL = step === 1 ? 2 : 0, liftR = step === -1 ? 2 : 0;
+    leg(q, C, 23, 29, 63 - liftL, C.legs); q.rect(28, 58, 29, 61 - liftL, C.legsShade);
+    leg(q, C, 34, 40, 63 - liftR, C.legs); q.rect(39, 58, 40, 61 - liftR, C.legsShade);
+    shoe(q, C, 22, 30, 64 - liftL); shoe(q, C, 33, 41, 64 - liftR);
+    // skirt or trousers
+    if (look.dress) {
+      q.rows(50, 60, (y) => { const f = Math.floor((y - 50) / 4); return [20 - f, 43 + f]; }, C.bottom);
+      q.rows(59, 60, () => [18, 45], C.bottomShade);
+      q.rect(42, 50, 45, 58, C.bottomShade); tint(q, 44, 50, 45, 58, C.bottomShade);
+    } else {
+      q.rect(22, 53, 41, 59, C.bottom);
+      q.rect(40, 54, 41, 59, C.bottomShade);
+      q.rect(31, 56, 32, 59, C.bottomShade);
+    }
+    // body and arms
+    rrect(q, 20, 40, 43, 54, 3, T);
+    q.rect(42, 42, 43, 52, Ts);
+    const pockets = look.hands === 'pockets' || look.hoodie;
+    if (pockets) {
+      // hands tucked into pockets (from behind, the sleeves just end)
+      rrect(q, 15, 41, 20, 50, 2, C.sleeve); rrect(q, 43, 41, 48, 50, 2, C.sleeve);
+      q.rect(47, 43, 48, 49, C.sleeveShade);
+      if (back) { /* nothing more shows */ } else if (look.hoodie) { q.rect(20, 46, 25, 50, C.sleeve); q.rect(38, 46, 43, 50, C.sleeve); }
+      else { q.rect(19, 48, 23, 51, C.sleeve); q.rect(40, 48, 44, 51, C.sleeve); q.rect(19, 52, 24, 52, shade(T, -0.32)); q.rect(39, 52, 44, 52, shade(T, -0.32)); }
+    } else {
+      rrect(q, 15, 41, 20, 51, 2, C.sleeve); rrect(q, 43, 41, 48, 51, 2, C.sleeve);
+      q.rect(20, 43, 20, 51, C.sleeveShade); q.rect(43, 43, 43, 51, C.sleeveShade); q.rect(47, 43, 48, 50, C.sleeveShade);
+      hand(q, C, 17.5, 53); hand(q, C, 45.5, 53);
     }
     if (back) {
-      if (look.overalls) { p.rect(12, 20, 12, 26, look.overalls); p.rect(19, 20, 19, 26, look.overalls); }
+      // what shows from behind
+      if (look.overalls) { q.rect(24, 40, 25, 54, look.overalls); q.rect(38, 40, 39, 54, look.overalls); }
+      if (look.apron) {
+        const A = look.apron;
+        q.rect(20, 47, 43, 47, A);
+        rrect(q, 27, 45, 30, 49, 1, A); rrect(q, 33, 45, 36, 49, 1, A); q.rect(31, 46, 32, 48, shade(A, -0.18));
+        q.rect(29, 50, 30, 53, A); q.rect(33, 50, 34, 53, A);
+      }
+      if (look.hoodie) { rrect(q, 23, 38, 40, 47, 3, shade(T, -0.1)); q.rect(26, 39, 37, 40, shade(T, -0.24)); }
       return;
     }
-    p.rect(14, 20, 17, 20, C.skinShade);
-    if (look.inner && look.openJacket) { p.rect(13, 20, 18, 21, look.inner); p.rect(14, 22, 17, 26, look.inner); }
-    else if (look.inner) { p.rect(14, 20, 17, 21, look.inner); p.rect(15, 22, 16, 23, look.inner); }
-    if (look.collar) { p.rect(12, 20, 13, 20, look.collar); p.rect(18, 20, 19, 20, look.collar); }
+    q.rect(28, 40, 35, 41, C.skinShade); // the neck
+    const edge = shade(T, -0.26);
+    if (look.inner && look.openJacket) {
+      // an open jacket over a shirt
+      vee(q, 40, 10, 5, look.inner, edge);
+      q.rect(31, 50, 31, 54, edge);
+    } else if (look.inner) {
+      // a V-neck sweater or vest over a collared shirt
+      vee(q, 40, 7, 4, look.inner, edge);
+      if (look.sleeves && look.sleeves !== T) {
+        q.rect(21, 53, 42, 54, shade(T, -0.12));
+        for (let x = 22; x <= 41; x += 2) q.set(x, 53, shade(T, -0.22));
+      }
+    } else if (!look.dress && !look.hoodie) {
+      q.rect(29, 42, 34, 42, edge); // a crew neck
+    }
+    if (look.dress) { q.rect(29, 42, 34, 42, C.skin); q.rect(30, 43, 33, 43, C.skin); }
+    if (look.buttons) { const B = shade(T, 0.4); q.rect(31, 48, 32, 48, B); q.rect(31, 51, 32, 51, B); }
+    if (look.collar) { q.rect(27, 40, 29, 41, look.collar); q.rect(34, 40, 36, 41, look.collar); }
     if (look.apron) {
-      p.rect(11, 22, 20, 29, look.apron);
-      p.rect(12, 20, 12, 21, look.apron); p.rect(19, 20, 19, 21, look.apron);
-      p.rect(13, 25, 18, 25, shade(look.apron, -0.15));
+      const A = look.apron, As = shade(A, -0.14);
+      rrect(q, 25, 42, 38, 48, 1, A); q.rect(23, 47, 40, 59, A);
+      q.rect(25, 40, 26, 41, A); q.rect(37, 40, 38, 41, A);
+      q.rect(23, 47, 40, 47, As);
+      q.rect(27, 50, 36, 50, As); q.rect(27, 51, 27, 54, As); q.rect(36, 51, 36, 54, As); q.rect(27, 54, 36, 54, As);
+      q.rect(39, 48, 40, 59, As);
     }
     if (look.overalls) {
-      p.rect(12, 22, 19, 26, look.overalls);
-      p.rect(12, 20, 12, 21, look.overalls); p.rect(19, 20, 19, 21, look.overalls);
-      p.rect(14, 24, 17, 24, shade(look.overalls, -0.15));
-      p.set(12, 22, OCHRE); p.set(19, 22, OCHRE);
+      const O = look.overalls, Os = shade(O, -0.15);
+      q.rect(24, 45, 39, 54, O); q.rect(24, 40, 25, 45, O); q.rect(38, 40, 39, 45, O);
+      q.rect(24, 45, 25, 46, OCHRE); q.rect(38, 45, 39, 46, OCHRE);
+      q.rect(28, 47, 35, 47, Os); q.rect(28, 48, 28, 50, Os); q.rect(35, 48, 35, 50, Os); q.rect(28, 50, 35, 50, Os);
+      q.rect(38, 47, 39, 54, Os);
     }
-  }
-
-  function bodySide(p, look, C, step) {
-    p.rect(12, 20, 19, 26, C.top);
-    p.rect(19, 21, 19, 26, C.topShade);
-    if (look.dress) { p.rect(11, 26, 20, 29, C.bottom); p.rect(11, 29, 20, 29, C.bottomShade); }
-    else { p.rect(12, 27, 19, 29, C.bottom); p.rect(19, 27, 19, 29, C.bottomShade); }
-    p.rect(13, 20, 15, 20, C.skinShade);
-    if (look.inner) p.rect(12, 20, 13, 22, look.inner);
-    if (look.collar) p.rect(12, 20, 14, 20, look.collar);
-    if (look.apron) p.rect(11, 22, 11, 29, look.apron);
-    if (look.overalls) { p.rect(12, 22, 14, 26, look.overalls); p.rect(15, 20, 15, 22, look.overalls); }
-    const armX = step === -1 ? 13 : step === 1 ? 17 : 15;
-    p.rect(armX, 21, armX + 1, 25, C.sleeveShade);
-    p.rect(armX, 26, armX + 1, 26, C.skin);
-    return armX;
-  }
-
-  function head(p, C, dir) {
-    p.rect(9, 8, 22, 19, C.skin);
-    p.clear(9, 8); p.clear(22, 8); p.clear(9, 19); p.clear(22, 19);
-    p.rect(22, 9, 22, 18, C.skinShade);
-    p.rect(10, 19, 21, 19, C.skinShade);
-    const WHITE = '#FFF6EA';
-    if (dir === 'down') {
-      p.rect(8, 13, 8, 14, C.skin); p.rect(23, 13, 23, 14, C.skinShade);
-      p.rect(12, 14, 13, 15, INK); p.set(12, 14, WHITE);
-      p.rect(18, 14, 19, 15, INK); p.set(18, 14, WHITE);
-      p.rect(10, 17, 11, 17, C.blush); p.rect(20, 17, 21, 17, C.blush);
-      p.rect(15, 17, 16, 17, C.mouth);
-    } else if (dir === 'left') {
-      p.set(8, 15, C.skin);
-      p.rect(11, 14, 12, 15, INK); p.set(11, 14, WHITE);
-      p.set(11, 17, C.blush); p.set(12, 17, C.blush);
-      p.set(9, 17, C.mouth);
-      p.rect(16, 14, 16, 15, C.skinShade);
-    } else {
-      p.rect(8, 13, 8, 14, C.skinShade); p.rect(23, 13, 23, 14, C.skinShade);
-    }
-  }
-
-  function extras(p, look, C, dir, armX) {
-    const side = dir === 'left', front = dir === 'down';
-    if (look.beard === 'short' && dir !== 'up') {
-      const B = C.hair;
-      if (front) {
-        p.rect(11, 18, 20, 19, B); p.rect(10, 17, 10, 18, B); p.rect(21, 17, 21, 18, B);
-        p.rect(14, 17, 17, 17, B);
-        p.clear(10, 19); p.clear(21, 19);
-        p.rect(15, 18, 16, 18, C.mouth);
-      } else {
-        p.rect(9, 18, 14, 19, B); p.rect(14, 16, 14, 17, B); p.rect(9, 17, 10, 17, B);
-        p.clear(9, 19);
-      }
-    } else if (look.beard && dir !== 'up') {
-      const B = tex.curls({ hair: C.hair, hairLight: C.hairLight });
-      if (front) {
-        p.rect(9, 14, 9, 18, B); p.rect(22, 14, 22, 18, B);
-        p.rect(10, 17, 21, 19, B); p.rect(12, 16, 19, 16, B);
-        p.clear(9, 19); p.clear(22, 19);
-        p.rect(15, 17, 16, 17, C.mouth);
-      } else {
-        p.rect(9, 17, 15, 19, B); p.rect(14, 13, 15, 16, B); p.rect(9, 16, 12, 16, B);
-        p.clear(9, 19);
-      }
-    }
-    if (look.mustache && dir !== 'up') {
-      if (front) { p.rect(14, 17, 17, 17, C.hair); p.set(13, 18, C.hair); p.set(18, 18, C.hair); }
-      if (side) { p.rect(9, 17, 10, 17, C.hair); p.set(9, 17, C.hair); }
-    }
-    if (look.freckles && dir !== 'up') {
-      const F = mix(C.skin, '#B8653F', 0.35);
-      if (front) [[12, 16], [19, 16]].forEach(([x, y]) => p.set(x, y, F));
-      if (side) p.set(12, 16, F);
-    }
-    if (look.glasses) {
-      const G = look.glasses;
-      const ring = (x0, y0) => {
-        p.rect(x0, y0, x0 + 3, y0, G); p.rect(x0, y0 + 3, x0 + 3, y0 + 3, G);
-        p.rect(x0, y0, x0, y0 + 3, G); p.rect(x0 + 3, y0, x0 + 3, y0 + 3, G);
-      };
-      if (look.glassesStyle === 'halfrim') {
-        // drawn at the finer size, in fineDetails()
-      } else {
-        if (front) { ring(11, 13); ring(17, 13); p.rect(15, 14, 16, 14, G); }
-        if (side) { ring(10, 13); p.rect(14, 14, 16, 14, G); }
-      }
-    }
-    // hoops and the cross are drawn at the finer size, in fineDetails()
-    if (look.headphones) {
-      const band = '#4A3D47';
-      if (front || dir === 'up') {
-        p.rect(10, 5, 21, 5, band); p.set(9, 6, band); p.set(22, 6, band);
-        p.rect(8, 7, 8, 10, band); p.rect(23, 7, 23, 10, band);
-        p.rect(7, 11, 8, 15, MAUVE); p.rect(23, 11, 24, 15, MAUVE);
-      }
-      if (side) { p.rect(12, 5, 17, 5, band); p.rect(17, 6, 17, 11, band); p.rect(15, 12, 18, 16, MAUVE); p.rect(16, 13, 17, 15, shade(MAUVE, -0.2)); }
+    if (look.hoodie) {
+      const Hd = shade(T, -0.12);
+      q.rect(23, 39, 40, 41, Hd); q.rect(29, 40, 34, 41, C.skinShade);
+      q.rect(28, 42, 28, 47, shade(T, 0.45)); q.rect(35, 42, 35, 47, shade(T, 0.45));
+      q.rect(24, 46, 39, 52, shade(T, -0.05));
+      q.rect(25, 46, 38, 46, shade(T, -0.25)); line(q, 24, 47, 25, 52, shade(T, -0.2)); line(q, 39, 47, 38, 52, shade(T, -0.2));
     }
     if (look.bowtie) {
       const D = shade(look.bowtie, -0.25);
-      if (front) { p.rect(13, 20, 14, 21, look.bowtie); p.rect(17, 20, 18, 21, look.bowtie); p.rect(15, 20, 16, 21, D); }
-      if (side) p.rect(11, 20, 12, 21, look.bowtie);
+      q.rect(27, 41, 30, 42, look.bowtie); q.rect(27, 40, 28, 43, look.bowtie);
+      q.rect(33, 41, 36, 42, look.bowtie); q.rect(35, 40, 36, 43, look.bowtie);
+      q.rect(31, 41, 32, 42, D);
     }
-    // things the villager holds
+  }
+
+  function bodySide(q, look, C, step) {
+    const T = look.top, Ts = C.topShade;
+    if (step === 0) {
+      leg(q, C, 28, 35, 63, C.legs); q.rect(34, 58, 35, 61, C.legsShade);
+      shoe(q, C, 26, 35, 64);
+    } else {
+      const frontC = step === -1 ? C.legs : C.legsShade, backC = step === -1 ? C.legsShade : C.legs;
+      leg(q, C, 34, 39, 63, backC); shoe(q, C, 34, 41, 64);
+      leg(q, C, 22, 27, 63, frontC); shoe(q, C, 20, 27, 64);
+    }
+    if (look.dress) {
+      q.rows(50, 60, (y) => { const f = Math.floor((y - 50) / 4); return [21 - f, 42 + f]; }, C.bottom);
+      q.rows(59, 60, () => [19, 44], C.bottomShade);
+    } else {
+      q.rect(23, 53, 40, 59, C.bottom); q.rect(39, 54, 40, 59, C.bottomShade);
+    }
+    rrect(q, 23, 40, 40, 54, 3, T);
+    q.rect(39, 42, 40, 52, Ts);
+    if (!look.hoodie) q.rect(25, 40, 31, 41, C.skinShade);
+    const edge = shade(T, -0.26);
+    if (look.inner && look.openJacket) { q.rect(23, 41, 25, 50, look.inner); q.rect(26, 41, 26, 49, edge); }
+    else if (look.inner) { q.rect(23, 40, 24, 45, look.inner); q.rect(25, 41, 25, 44, edge); }
+    if (look.dress) q.rect(23, 40, 27, 41, C.skin);
+    if (look.collar) q.rect(23, 40, 26, 41, look.collar);
+    if (look.apron) {
+      // the apron hugs the front
+      q.rect(23, 43, 25, 59, look.apron); q.rect(26, 43, 26, 59, shade(look.apron, -0.14));
+      q.rect(25, 40, 26, 42, look.apron);
+    }
+    if (look.overalls) { q.rect(23, 45, 27, 54, look.overalls); q.rect(28, 40, 29, 45, look.overalls); q.rect(28, 45, 29, 46, OCHRE); }
+    if (look.hoodie) { rrect(q, 33, 38, 40, 45, 2, shade(T, -0.12)); q.rect(25, 40, 30, 41, C.skinShade); q.rect(25, 42, 25, 46, shade(T, 0.45)); }
+    if (look.bowtie) q.rect(22, 40, 25, 42, look.bowtie);
+    // the arm swings with each step
+    const armX = step === -1 ? 26 : step === 1 ? 34 : 30;
+    const pockets = look.hands === 'pockets' || look.hoodie;
+    rrect(q, armX, 41, armX + 4, pockets ? 50 : 51, 2, C.sleeve);
+    q.rect(armX + 4, 43, armX + 4, pockets ? 49 : 50, C.sleeveShade);
+    if (pockets) q.rect(armX - 1, 51, armX + 5, 51, shade(T, -0.32));
+    else hand(q, C, armX + 2, 53);
+    return armX;
+  }
+
+  // Things people carry, held in a hand.
+  function items(q, look, C, dir, armX) {
     const item = look.item;
     if (!item) return;
-    if (front) {
+    const paper = '#F3E9D8', paperShade = '#DCCFBB', ink = '#C9B9A4';
+    if (dir === 'down') {
       if (item === 'clipboard') {
-        p.rect(21, 23, 25, 29, '#F3E9D8'); p.rect(22, 23, 24, 23, '#7A6B73');
-        p.rect(22, 25, 24, 25, '#C9B9A4'); p.rect(22, 27, 24, 27, '#C9B9A4');
-        p.rect(22, 26, 23, 26, C.skin);
+        q.rect(45, 44, 53, 58, paper); q.rect(53, 45, 53, 58, paperShade); q.rect(45, 58, 53, 58, paperShade);
+        q.rect(47, 43, 51, 45, '#7A6B73');
+        q.rect(47, 48, 51, 48, ink); q.rect(47, 51, 50, 51, ink); q.rect(47, 54, 51, 54, ink);
+        hand(q, C, 45.5, 53);
       } else if (item === 'book') {
-        p.rect(5, 23, 9, 28, PLUM); p.rect(9, 24, 9, 27, '#F3E9D8'); p.rect(6, 25, 7, 25, OCHRE);
-        p.rect(8, 26, 9, 26, C.skin);
+        q.rect(9, 45, 17, 56, PLUM); q.rect(9, 45, 10, 56, shade(PLUM, -0.22)); q.rect(18, 46, 19, 55, paper);
+        q.rect(12, 48, 14, 49, OCHRE);
+        hand(q, C, 17.5, 53);
       } else if (item === 'camera') {
-        p.set(11, 20, INK); p.set(12, 21, INK); p.set(20, 20, INK); p.set(19, 21, INK);
-        p.rect(13, 22, 18, 25, '#3D3139'); p.rect(15, 23, 16, 24, '#9CC9CB'); p.set(17, 22, OCHRE);
+        const S = '#3D3139';
+        line(q, 23, 41, 27, 45, S); line(q, 40, 41, 36, 45, S);
+        rrect(q, 26, 45, 37, 51, 1, S); q.rect(28, 44, 30, 44, S);
+        q.ellipse(31.5, 48, 3, 2.8, '#2B2129'); q.ellipse(31.5, 48, 2, 1.8, '#9CC9CB'); q.set(31, 47, GLINT);
+        q.set(35, 46, OCHRE);
       } else if (item === 'briefcase') {
-        p.rect(4, 27, 10, 31, '#8A5A3C'); p.rect(4, 27, 10, 27, '#A9714C'); p.set(7, 29, OCHRE);
-        p.rect(6, 26, 8, 26, '#5E3D2A'); p.rect(8, 26, 9, 26, C.skin);
+        const L = '#8A5A3C';
+        q.rect(14, 55, 21, 55, '#5E3D2A'); q.rect(14, 56, 14, 56, '#5E3D2A'); q.rect(21, 56, 21, 56, '#5E3D2A');
+        rrect(q, 10, 57, 25, 67, 2, L); q.rect(11, 57, 24, 58, '#A9714C'); q.rect(11, 66, 24, 67, shade(L, -0.2));
+        q.rect(17, 60, 18, 61, OCHRE);
+        hand(q, C, 17.5, 53);
       } else if (item === 'pencil') {
-        p.rect(24, 21, 24, 26, OCHRE); p.set(24, 20, '#E59AA0'); p.set(24, 27, '#6B4A3A');
-        p.rect(22, 26, 23, 26, C.skin);
+        q.rect(46, 42, 47, 57, OCHRE); q.rect(47, 42, 47, 57, shade(OCHRE, -0.15));
+        q.rect(46, 38, 47, 40, '#E59AA0'); q.rect(46, 41, 47, 41, '#B5ADB4');
+        q.rect(46, 58, 47, 59, '#E8C9A0'); q.set(46, 60, '#6B4A3A');
+        hand(q, C, 45.5, 53);
       }
-    } else if (side) {
-      if (item === 'clipboard') { p.rect(armX - 3, 22, armX, 28, '#F3E9D8'); p.rect(armX - 2, 22, armX - 1, 22, '#7A6B73'); p.rect(armX, 26, armX + 1, 26, C.skin); }
-      if (item === 'book') { p.rect(armX - 2, 23, armX + 1, 27, PLUM); p.rect(armX, 26, armX + 1, 26, C.skin); }
-      if (item === 'camera') { p.rect(9, 22, 12, 25, '#3D3139'); p.set(9, 23, '#9CC9CB'); p.set(9, 24, '#9CC9CB'); }
-      if (item === 'briefcase') { p.rect(armX - 2, 27, armX + 3, 31, '#8A5A3C'); p.rect(armX - 2, 27, armX + 3, 27, '#A9714C'); }
-      if (item === 'pencil') { p.rect(armX - 1, 21, armX - 1, 26, OCHRE); p.set(armX - 1, 20, '#E59AA0'); }
+    } else if (dir === 'left') {
+      const hx = armX + 2;
+      if (item === 'clipboard') { q.rect(armX - 5, 45, armX + 1, 57, paper); q.rect(armX - 4, 44, armX - 1, 45, '#7A6B73'); q.rect(armX - 4, 49, armX, 49, ink); hand(q, C, hx, 53); }
+      if (item === 'book') { q.rect(armX - 3, 46, armX + 4, 55, PLUM); q.rect(armX - 3, 46, armX - 2, 55, shade(PLUM, -0.22)); hand(q, C, hx, 53); }
+      if (item === 'camera') { rrect(q, 19, 45, 25, 51, 1, '#3D3139'); q.rect(17, 47, 18, 49, '#9CC9CB'); line(q, 27, 41, 24, 45, '#3D3139'); }
+      if (item === 'briefcase') {
+        q.rect(armX - 1, 55, armX + 5, 55, '#5E3D2A');
+        rrect(q, armX - 4, 57, armX + 8, 67, 2, '#8A5A3C'); q.rect(armX - 3, 57, armX + 7, 58, '#A9714C');
+        hand(q, C, hx, 53);
+      }
+      if (item === 'pencil') { q.rect(armX + 1, 42, armX + 2, 58, OCHRE); q.rect(armX + 1, 39, armX + 2, 41, '#E59AA0'); q.set(armX + 1, 59, '#6B4A3A'); hand(q, C, hx, 53); }
     } else if (item === 'briefcase') {
-      p.rect(21, 27, 27, 31, '#8A5A3C'); p.rect(21, 27, 27, 27, '#A9714C');
+      // from behind, the case is in the other hand
+      q.rect(42, 55, 49, 55, '#5E3D2A');
+      rrect(q, 38, 57, 53, 67, 2, '#8A5A3C'); q.rect(39, 57, 52, 58, '#A9714C');
+      hand(q, C, 45.5, 53);
     }
   }
 
-  // The figure is drawn without its outline; refine() adds a finer one.
-  function figure(look, dir, step) {
-    const C = palette(look);
-    const style = HAIR[look.hairStyle] || HAIR.bun;
-    const p = new Pix(FW, FH);
-    p.shadow(15.5, 33.6, 7.5, 2);
-    style.behind(p, C, dir);
-    let armX = 15;
-    if (dir === 'left') { legsSide(p, C, step); armX = bodySide(p, look, C, step); }
-    else { legsFront(p, C, step); bodyFront(p, look, C, dir === 'up'); }
-    head(p, C, dir);
-    style.front(p, C, dir);
-    extras(p, look, C, dir, armX);
-    return p;
+  function head(q, look, C, dir) {
+    rrect(q, 18, 16, 45, 39, 5, C.skin);
+    tint(q, 44, 20, 45, 36, C.skinShade);
+    tint(q, 22, 38, 41, 39, C.skinShade);
+    if (dir === 'down' || dir === 'up') {
+      rrect(q, 15, 25, 18, 31, 1, C.skin); q.rect(16, 27, 16, 29, C.skinShade);
+      rrect(q, 45, 25, 48, 31, 1, C.skinShade); q.rect(47, 27, 47, 29, shade(C.skin, -0.32));
+    }
+    const eye = (x, y) => { rrect(q, x, y, x + 3, y + 4, 1, INK); q.set(x + 1, y + 1, GLINT); };
+    if (dir === 'down') {
+      eye(24, 27); eye(36, 27);
+      rrect(q, 19, 33, 23, 34, 1, C.blush); rrect(q, 40, 33, 44, 34, 1, C.blush);
+      q.set(30, 35, C.mouth); q.set(33, 35, C.mouth); q.rect(31, 36, 32, 36, C.mouth);
+    } else if (dir === 'left') {
+      q.rect(16, 29, 17, 31, C.skin); // the nose
+      rrect(q, 31, 26, 35, 32, 1, C.skin); q.rect(32, 28, 33, 30, C.skinShade); // the ear
+      eye(21, 27);
+      rrect(q, 21, 33, 25, 34, 1, C.blush);
+      q.rect(18, 35, 19, 35, C.mouth);
+    }
   }
 
-  // ---------- refining a figure to twice the detail ----------
-  // Doubles the pixels while rounding off stair-step corners (the
-  // "Scale2x" method), so curves read smoother and the pixel grain matches
-  // the painted houses.
+  // Beards, mustaches, freckles, round glasses and headphones.
+  function face(q, look, C, dir) {
+    const front = dir === 'down', side = dir === 'left';
+    if (look.beard && dir !== 'up') {
+      const B = (x, y) => ((x * 3 + y * 5) % 7 === 0 ? C.hairLight : C.hair);
+      if (front) {
+        q.rect(18, 31, 20, 35, B); q.rect(43, 31, 45, 35, B);
+        q.rows(36, 40, (y) => [18 + (y - 36) * 1.2, 45 - (y - 36) * 1.2], B);
+        q.rect(27, 33, 36, 34, B);
+        q.rect(29, 36, 34, 36, C.mouth); q.rect(30, 37, 33, 37, shade(C.mouth, 0.15));
+      } else if (side) {
+        q.rect(28, 28, 31, 34, B);
+        q.rows(34, 40, (y) => [17 + Math.max(0, y - 38), 31 - (y - 34)], B);
+        q.rect(17, 33, 22, 34, B);
+        q.rect(18, 36, 19, 36, C.mouth);
+      }
+    } else if (look.mustache && dir !== 'up') {
+      const M = C.hair;
+      if (front) { q.rect(28, 33, 35, 33, M); q.rect(27, 34, 36, 34, M); q.rect(26, 35, 27, 35, M); q.rect(36, 35, 37, 35, M); q.rect(29, 33, 30, 33, C.hairLight); }
+      if (side) { q.rect(18, 33, 21, 33, M); q.rect(17, 34, 22, 34, M); q.rect(18, 35, 19, 35, M); }
+    }
+    if (look.freckles && dir !== 'up') {
+      const F = mix(C.skin, '#B8653F', 0.35);
+      if (front) [[21, 31], [23, 31], [22, 32], [40, 31], [42, 31], [41, 32]].forEach(([x, y]) => q.set(x, y, F));
+      if (side) [[22, 32], [24, 32], [23, 33]].forEach(([x, y]) => q.set(x, y, F));
+    }
+    if (look.glasses && look.glassesStyle !== 'halfrim' && dir !== 'up') {
+      const G = look.glasses;
+      const ring = (cx) => {
+        for (let y = 23; y <= 35; y++) for (let x = cx - 6; x <= cx + 6; x++) {
+          const dx = (x + 0.5 - cx) / 4.6, dy = (y + 0.5 - 29.5) / 4.3, d = dx * dx + dy * dy;
+          if (d >= 0.68 && d <= 1.05) q.set(x, y, G);
+        }
+      };
+      if (front) { ring(26); ring(38); q.rect(30, 28, 33, 28, G); }
+      if (side) { ring(23); q.rect(27, 28, 33, 28, G); }
+    }
+    if (look.headphones) {
+      const band = '#4A3D47', cup = MAUVE, cupShade = shade(MAUVE, -0.22);
+      if (side) {
+        q.rect(24, 10, 35, 11, band); q.rect(34, 12, 35, 23, band);
+        rrect(q, 30, 22, 38, 33, 2, cup); rrect(q, 32, 24, 36, 31, 1, cupShade);
+      } else {
+        q.rect(20, 10, 43, 11, band); q.rect(18, 12, 19, 13, band); q.rect(44, 12, 45, 13, band);
+        q.rect(16, 14, 17, 21, band); q.rect(46, 14, 47, 21, band);
+        rrect(q, 12, 21, 18, 32, 2, cup); rrect(q, 45, 21, 51, 32, 2, cup);
+        q.rect(17, 23, 18, 30, cupShade); q.rect(45, 23, 46, 30, cupShade); q.rect(13, 23, 13, 26, shade(MAUVE, 0.3));
+      }
+    }
+  }
+
+  // ---------- hair at the finer size ----------
+  // Doubles a small drawing while rounding off stair-step corners (the
+  // "Scale2x" method), so curves read smoother.
   function scale2x(p) {
     const W = p.w, H = p.h, q = new Pix(W * 2, H * 2);
     const key = (x, y) => {
@@ -797,26 +892,17 @@
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const P = key(x, y), A = key(x, y - 1), B = key(x + 1, y), L = key(x - 1, y), D = key(x, y + 1);
-        const tl = L === A && L !== D && A !== B ? [x, y - 1] : [x, y];
-        const tr = A === B && A !== L && B !== D ? [x, y - 1] : [x, y];
-        const bl = D === L && D !== B && L !== A ? [x, y + 1] : [x, y];
-        const br = B === D && B !== A && D !== L ? [x, y + 1] : [x, y];
         if (P === -1) continue; // empty pixels stay empty; only filled ones get rounded
-        copy(x * 2, y * 2, ...tl); copy(x * 2 + 1, y * 2, ...tr);
-        copy(x * 2, y * 2 + 1, ...bl); copy(x * 2 + 1, y * 2 + 1, ...br);
-      }
-    }
-    // the soft ground shadow is copied straight across
-    for (let y = 0; y < q.h; y++) {
-      for (let x = 0; x < q.w; x++) {
-        const i = (y * q.w + x) * 4, s = ((y >> 1) * W + (x >> 1)) * 4;
-        for (let k = 0; k < 4; k++) q.u[i + k] = p.u[s + k];
+        copy(x * 2, y * 2, ...(L === A && L !== D && A !== B ? [x, y - 1] : [x, y]));
+        copy(x * 2 + 1, y * 2, ...(A === B && A !== L && B !== D ? [x, y - 1] : [x, y]));
+        copy(x * 2, y * 2 + 1, ...(D === L && D !== B && L !== A ? [x, y + 1] : [x, y]));
+        copy(x * 2 + 1, y * 2 + 1, ...(B === D && B !== A && D !== L ? [x, y + 1] : [x, y]));
       }
     }
     return q;
   }
 
-  // Finer hair textures for the doubled drawing: thinner strands, smaller
+  // Finer hair textures for the doubled hair: thinner strands, smaller
   // curls. Styles not listed keep their drawn texture.
   const FINE_HAIR = {
     locs: (x) => x % 3 === 0,
@@ -829,11 +915,24 @@
     locs: 'locs', 'locs-short': 'locs', 'locs-bun': 'locs', 'locs-ponytail': 'locs',
     afro: 'curls', braids: 'braids', twists: 'twists', waves: 'waves'
   };
+  function fineHair(h, look, C, dir) {
+    // a locs bun seen from the side is swept back, so its strands run sideways
+    const sweptBack = look.hairStyle === 'locs-bun' && dir === 'left';
+    const fine = sweptBack ? (x, y) => y % 3 === 0 : FINE_HAIR[HAIR_FAMILY[look.hairStyle]];
+    if (!fine) return;
+    const hair = toHex(rgba(C.hair)), light = toHex(rgba(C.hairLight)), swept = shade(C.hair, 0.14);
+    for (let y = 0; y < h.h; y++) {
+      for (let x = 0; x < h.w; x++) {
+        if (!h.on(x, y)) continue;
+        const i = (y * h.w + x) * 4, c = toHex([h.d[i], h.d[i + 1], h.d[i + 2]]);
+        if (c === hair || c === light || (sweptBack && c === swept)) h.set(x, y, fine(x, y) ? light : hair);
+      }
+    }
+  }
 
-  // Small details drawn straight at the finer size (64 x 72), where they
-  // can be thin: half-rim glasses, hoop earrings that hang from the
-  // earlobe, and a crisp Latin cross. Hoops hide behind the hair from
-  // the back.
+  // Small jewelry and glasses, drawn thin: half-rim glasses, hoop
+  // earrings hanging from the earlobe, and a Latin cross on a fine chain.
+  // Hoops hide behind the hair from the back.
   function fineDetails(q, look, C, dir) {
     const front = dir === 'down', side = dir === 'left';
     if (look.glasses && look.glassesStyle === 'halfrim' && dir !== 'up') {
@@ -844,7 +943,7 @@
         q.rect(x0 + 1, 32, x0 + 6, 32, rim);
       };
       if (front) { lens(22); lens(34); q.rect(30, 28, 33, 28, G); }
-      if (side) { lens(20); q.rect(28, 26, 33, 26, G); }
+      if (side) { lens(19); q.rect(27, 26, 33, 26, G); }
     }
     if (look.hoops && dir !== 'up') {
       const H = look.hoops, Hs = shade(look.hoops, -0.3);
@@ -856,53 +955,29 @@
           }
         }
       };
-      if (front) { hoop(12, 30); hoop(45, 30); }
-      if (side) hoop(29, 31);
+      if (front) { hoop(13, 31); hoop(44, 31); }
+      if (side) hoop(30, 32);
     }
     if (look.cross && front) {
-      const X = look.cross;
-      q.rect(30, 42, 31, 49, X); q.rect(28, 44, 33, 45, X);
+      const X = look.cross, chain = mix(X, look.inner || look.top, 0.45);
+      line(q, 28, 41, 30, 43, chain); line(q, 35, 41, 33, 43, chain);
+      q.rect(31, 43, 32, 50, X); q.rect(29, 45, 34, 46, X);
     }
   }
 
-  // Twice the detail: finer hair, a gentle light from the top left,
-  // smaller eye glints, and a thin outline tinted by what it wraps around.
-  function refine(p, look, dir) {
-    const q = scale2x(p);
+  // A soft light from the top left along each figure's edges, then a thin
+  // outline tinted by what it wraps around.
+  function finish(q) {
     const W = q.w, H = q.h;
     const filled = (x, y) => x >= 0 && y >= 0 && x < W && y < H && q.d[(y * W + x) * 4 + 3] > 0;
     const hexAt = (x, y) => { const i = (y * W + x) * 4; return toHex([q.d[i], q.d[i + 1], q.d[i + 2]]); };
-    const EYE_GLINT = '#fff6ea';
-    // a locs bun seen from the side is swept back, so its strands run sideways
-    const sweptBack = look && look.hairStyle === 'locs-bun' && dir === 'left';
-    const fine = look && (sweptBack ? (x, y) => y % 3 === 0 : FINE_HAIR[HAIR_FAMILY[look.hairStyle]]);
-    if (fine) {
-      const C = palette(look);
-      const hair = toHex(rgba(C.hair)), light = toHex(rgba(C.hairLight)), swept = shade(C.hair, 0.14);
-      // a beard or mustache keeps its own look
-      const face = (look.beard || look.mustache) && dir !== 'up'
-        ? (dir === 'down' ? [20, 43] : [16, 31]) : null;
-      for (let y = 0; y < H; y++) {
-        for (let x = 0; x < W; x++) {
-          if (!filled(x, y)) continue;
-          if (face && y >= 32 && x >= face[0] && x <= face[1]) continue;
-          const c = hexAt(x, y);
-          if (c === hair || c === light || (sweptBack && c === swept)) q.set(x, y, fine(x, y) ? light : hair);
-        }
-      }
-    }
-    if (look) fineDetails(q, look, palette(look), dir);
+    const keep = new Set([INK.toLowerCase(), GLINT.toLowerCase()]);
     const changes = [];
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         if (!filled(x, y)) continue;
         const c = hexAt(x, y);
-        if (c === EYE_GLINT) {
-          // keep a single bright pixel in each eye
-          if ((filled(x - 1, y) && hexAt(x - 1, y) === EYE_GLINT) || (filled(x, y - 1) && hexAt(x, y - 1) === EYE_GLINT)) changes.push([x, y, INK]);
-          continue;
-        }
-        if (c === INK.toLowerCase()) continue;
+        if (keep.has(c)) continue;
         if (!filled(x - 1, y) || !filled(x, y - 1)) changes.push([x, y, shade(c, 0.1)]);
         else if (!filled(x + 1, y) || !filled(x, y + 1)) changes.push([x, y, shade(c, -0.12)]);
       }
@@ -920,20 +995,43 @@
     return q;
   }
 
-  // Each frame is drawn at 32 x 36, then refined to 64 x 72.
+  function figure(look, dir, step) {
+    const C = palette(look);
+    const style = HAIR[look.hairStyle] || HAIR.bun;
+    const q = new Pix(W2, H2);
+    q.shadow(31.5, 67.6, 15, 4);
+    // hair that falls behind the body
+    const behind = new Pix(FW, FH);
+    style.behind(behind, C, dir);
+    q.stamp(scale2x(behind), 0, 0);
+    let armX = 30;
+    if (dir === 'left') armX = bodySide(q, look, C, step);
+    else bodyFront(q, look, C, dir === 'up', step);
+    items(q, look, C, dir, armX);
+    head(q, look, C, dir);
+    const front = new Pix(FW, FH);
+    style.front(front, C, dir);
+    const hair = scale2x(front);
+    fineHair(hair, look, C, dir);
+    q.stamp(hair, 0, 0);
+    face(q, look, C, dir);
+    fineDetails(q, look, C, dir);
+    return finish(q);
+  }
+
+  // A sheet is 3 columns x 4 rows of 64 x 72 frames.
   function characterSheet(look) {
-    const fw = FW * 2, fh = FH * 2;
-    const c = canvas(fw * 3, fh * 4);
+    const c = canvas(W2 * 3, H2 * 4);
     const ctx = c.getContext('2d');
     const dirs = ['down', 'left', 'right', 'up'];
     dirs.forEach((dir, row) => {
       [-1, 0, 1].forEach((step, col) => {
         // facing right is the left-facing figure, flipped
-        const q = dir === 'right' ? refine(figure(look, 'left', step), look, 'left').mirror() : refine(figure(look, dir, step), look, dir);
-        q.drawTo(ctx, col * fw, row * fh);
+        const q = dir === 'right' ? figure(look, 'left', step).mirror() : figure(look, dir, step);
+        q.drawTo(ctx, col * W2, row * H2);
       });
     });
-    return { canvas: c, frameWidth: fw, frameHeight: fh, feet: 34 / 36, scale: 1 };
+    return { canvas: c, frameWidth: W2, frameHeight: H2, feet: 68 / 72, scale: 1 };
   }
 
   // =============================================================

@@ -158,7 +158,11 @@ pixel art made in Magnific in the "warm futuristic" style Amber chose:
 cream stone, soft mauve, black accents and dot purple light. Each house
 shows its villager's job (a gift box Workshop, a shopping bag Shopfront,
 a filing cabinet Records Office, a stack of books Library, and so on).
-The ground, the open plots and the people are still drawn in code.
+The ground and the open plots are still drawn in code. The people are
+drawn in code too (so Amber can restyle herself any time), matched to a
+Magnific picture of the cast Amber approved
+(`art/templates/cast-style-target.png`). The talk cards use painted
+portraits cut from that picture (`art/portraits/`).
 
 ## Swapping in real art
 

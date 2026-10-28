@@ -85,6 +85,15 @@ The current set is the warm futuristic village made in Magnific.
   `showBuildingNames`, in `js/settings.js`).
 - Guides for the older placeholder houses: `art/templates/buildings/`.
 
+## Talk-card portraits → `art/portraits/`
+
+One square picture per villager, named by its id (like
+`creative-director.png`), head and shoulders on a transparent
+background, about 168 × 168 pixels. The card shows it in its little
+rounded frame. Without one, the card shows the drawn face. The current
+set is cut from `art/templates/cast-style-target.png`, the cast picture
+the drawn characters are matched to.
+
 ## Props → `art/props/`
 
 | What | File name | Shows about this wide (village pixels) |

@@ -18,6 +18,7 @@
   // replaces the placeholder drawing (see art/README.md for sizes).
   const ART = {
     character: (id) => 'art/characters/' + id + '.png',
+    portrait: (id) => 'art/portraits/' + id + '.png',
     building: (id) => 'art/buildings/' + id + '.png',
     fountain: 'art/props/fountain.png',
     prop: (name) => 'art/props/' + name + '.png',
@@ -422,9 +423,11 @@
       this.missing = new Set();
       this.load.on('loaderror', (file) => this.missing.add(file.key));
       [...S.villagers, S.player].forEach((v) => this.load.image('art-char-' + v.id, ART.character(v.id)));
+      S.villagers.forEach((v) => this.load.image('art-portrait-' + v.id, ART.portrait(v.id)));
       S.buildings.forEach((b) => this.load.image('art-bld-' + b.id, ART.building(b.id)));
       this.roster.hires.forEach((h) => {
         this.load.image('art-char-' + h.id, ART.character(slugOf(h.id)));
+        this.load.image('art-portrait-' + h.id, ART.portrait(slugOf(h.id)));
         if (h.plot != null) this.load.image('art-plot-' + (h.plot + 1), ART.building(slugOf(h.raw.house || h.id + '-house')));
       });
       Object.keys(ROOMS).forEach((id) => this.load.image('art-room-' + id, 'art/rooms/' + id + '.png'));
@@ -612,14 +615,20 @@
           updated
         };
         const look = this.personLook(pp.id, pp.look);
-        info.portrait = this.portraitOf(look);
+        // a painted portrait for the talk card if there is one, else the drawn face
+        if (this.has('art-portrait-' + pp.id)) {
+          const img = this.textures.get('art-portrait-' + pp.id).getSourceImage();
+          info.portrait = { image: img, x: 0, y: 0, w: img.width, h: img.height, pixel: false };
+        } else info.portrait = this.portraitOf(look);
         if (info.status === 'retired') {
           const r = { info, house: pp.house, inside: true, retired: true, status: 'retired', talkTo() {}, stopTalking() {} };
           pp.house.resident = r;
           this.residents.push(r);
           return;
         }
-        const [sx, sy] = this.randomPlazaSpot(true);
+        // everyone starts at home: at the door, on the doorstep or in the yard
+        const [sx, sy] = info.status === 'working' ? [pp.house.door.x, pp.house.door.y]
+          : info.status === 'waiting' ? pp.house.doorstep : this.randomYardSpot(pp.house);
         const villager = new Villager(this, info, look, pp.house, sx, sy);
         villager.meetingSpot = slots[this.villagers.length];
         this.villagers.push(villager);
