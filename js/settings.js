@@ -1,0 +1,113 @@
+// =============================================================
+// THE JUDIA VILLAGE: SETTINGS
+// This file holds the map layout and the placeholder looks.
+// Words and statuses live in village.json, not here.
+//
+// Positions are in "village pixels". The whole map is
+// 1280 wide and 1180 tall. x goes left to right, y goes top to bottom.
+// =============================================================
+
+window.VILLAGE_SETTINGS = {
+  world: { width: 1280, height: 1180 },
+
+  // The fountain sits in the middle of the round stone square.
+  fountain: { x: 640, y: 640 },
+  plaza: { x: 640, y: 600, radius: 150 },
+
+  // Each building: where it stands (x = middle, y = the ground line
+  // under its front wall) and how big it shows on screen (w, h).
+  // yard: which side of the front door the villager's yard is on.
+  // Set showBuildingNames to false if your real art has its own signs.
+  showBuildingNames: true,
+  buildings: [
+    { id: 'town-hall',      name: 'Town Hall',      x: 640,  y: 340,  w: 256, h: 240, yard: 'left' },
+    { id: 'sketch-cottage', name: 'Sketch Cottage', x: 330,  y: 410,  w: 176, h: 160, yard: 'left' },
+    { id: 'workshop',       name: 'Workshop',       x: 950,  y: 410,  w: 192, h: 176, yard: 'right' },
+    { id: 'library',        name: 'Library',        x: 180,  y: 680,  w: 192, h: 176, yard: 'right' },
+    { id: 'photo-studio',   name: 'Photo Studio',   x: 1100, y: 680,  w: 192, h: 176, yard: 'left' },
+    { id: 'records-office', name: 'Records Office', x: 330,  y: 950,  w: 192, h: 176, yard: 'left' },
+    { id: 'shopfront',      name: 'Shopfront',      x: 950,  y: 950,  w: 192, h: 176, yard: 'right' },
+    { id: 'bank',           name: 'Bank',           x: 640,  y: 1050, w: 208, h: 184, yard: 'right' }
+  ],
+
+  // Sandy footpaths, as lists of [x, y] points. They are only painted
+  // on the ground; villagers can walk on the grass too.
+  paths: [
+    [[640, 352], [640, 460]],
+    [[330, 422], [360, 468], [440, 500], [515, 530]],
+    [[950, 422], [920, 468], [840, 500], [765, 530]],
+    [[180, 694], [260, 702], [370, 664], [492, 626]],
+    [[1100, 694], [1020, 702], [910, 664], [788, 626]],
+    [[545, 715], [495, 790], [482, 900], [482, 985], [505, 1030], [565, 1064], [640, 1066]],
+    [[735, 715], [785, 790], [798, 900], [798, 985], [775, 1030], [715, 1064], [640, 1066]],
+    [[330, 962], [400, 992], [482, 990]],
+    [[950, 962], [880, 992], [798, 990]]
+  ],
+
+  // The bell post next to the Town Hall. Ringing it calls a meeting.
+  bell: { x: 752, y: 392 },
+
+  // Trees (x, y = bottom of the trunk). kind: 'green' or 'blossom'.
+  trees: [
+    { x: 80, y: 160, kind: 'blossom' },  { x: 170, y: 250, kind: 'green' },
+    { x: 466, y: 214, kind: 'green' },   { x: 814, y: 214, kind: 'blossom' },
+    { x: 1110, y: 250, kind: 'green' },  { x: 1200, y: 160, kind: 'blossom' },
+    { x: 60, y: 470, kind: 'blossom' },  { x: 1222, y: 470, kind: 'green' },
+    { x: 70, y: 880, kind: 'green' },    { x: 1210, y: 880, kind: 'blossom' },
+    { x: 90, y: 1130, kind: 'blossom' }, { x: 1190, y: 1130, kind: 'blossom' },
+    { x: 440, y: 1150, kind: 'green' },  { x: 840, y: 1150, kind: 'green' }
+  ],
+
+  // Lamp posts around the fountain square.
+  lamps: [
+    { x: 515, y: 478 }, { x: 765, y: 478 }, { x: 515, y: 738 }, { x: 765, y: 738 }
+  ],
+
+  // Where Amber starts.
+  playerStart: { x: 640, y: 770 },
+
+  // How fast people walk, in village pixels per second.
+  playerSpeed: 160,
+  villagerSpeed: 86,
+
+  // -----------------------------------------------------------
+  // PLACEHOLDER LOOKS (only used until real art is in /art)
+  // skin and hair are colors. hairStyle picks a drawn hairstyle.
+  // -----------------------------------------------------------
+  // hairStyle options: locs, afro (big curls), twists, fade, braids,
+  // puffs, cornrows, waves, bun, straight, bob, braid (one side braid),
+  // tousled, wavy.
+  villagers: [
+    { id: 'chief-of-staff', house: 'town-hall',
+      look: { skin: '#5A3825', hair: '#2A1D1F', hairStyle: 'locs', accent: '#D9A752',
+              top: '#3D3139', inner: '#A9779E', bottom: '#3D3139', legs: 'pants', item: 'clipboard' } },
+    { id: 'product-designer', house: 'workshop',
+      look: { skin: '#BE875E', hair: '#2A1E1A', hairStyle: 'wavy', mustache: true,
+              top: '#6F4A68', apron: '#F3E9D8', bottom: '#4A3A44', legs: 'pants' } },
+    { id: 'creative-director', house: 'photo-studio',
+      look: { skin: '#A86A40', hair: '#2E211C', hairStyle: 'afro',
+              top: '#F3E9D8', bottom: '#A9779E', legs: 'pants', item: 'camera' } },
+    { id: 'records-keeper', house: 'records-office',
+      look: { skin: '#E9C29C', hair: '#1C1719', hairStyle: 'straight', glasses: '#D9A752',
+              top: '#A9779E', sleeves: '#F3E9D8', inner: '#F3E9D8', bottom: '#3D3139', legs: 'pants' } },
+    { id: 'researcher', house: 'library',
+      look: { skin: '#F2D3C0', hair: '#8A3F24', hairStyle: 'braid', freckles: true, accent: '#A9779E',
+              top: '#8FA58A', bottom: '#8FA58A', legs: 'skin', dress: true, item: 'book' } },
+    { id: 'designer-assistant', house: 'sketch-cottage',
+      look: { skin: '#E3B48C', hair: '#1E1A1F', hairStyle: 'bob', accent: '#A9779E',
+              top: '#F3E9D8', overalls: '#C97B63', bottom: '#C97B63', legs: 'pants', item: 'pencil' } },
+    { id: 'web-designer', house: 'shopfront',
+      look: { skin: '#85513A', hair: '#221919', hairStyle: 'cornrows', headphones: true,
+              top: '#5E6B86', bottom: '#3D3139', legs: 'pants' } },
+    { id: 'operations-manager', house: 'bank',
+      look: { skin: '#4A2C1F', hair: '#1E1617', hairStyle: 'waves', bowtie: '#A9779E',
+              top: '#D9A752', sleeves: '#F3E9D8', inner: '#F3E9D8', bottom: '#3D3139', legs: 'pants', item: 'briefcase' } }
+  ],
+
+  // Amber's placeholder. Tell Claude your real look and it will update this.
+  player: {
+    id: 'amber',
+    look: { skin: '#8E5A3C', hair: '#2A1E1E', hairStyle: 'bun', accent: '#C99CBB',
+            top: '#A9779E', bottom: '#A9779E', legs: 'skin', dress: true, collar: '#F3E9D8' }
+  }
+};

@@ -1,0 +1,1114 @@
+// =============================================================
+// THE JUDIA VILLAGE: PLACEHOLDER ART
+// Everything here is drawn in code as small pixel pictures, then
+// shown at 2x size. When a real art file is in /art, the game uses
+// that instead and skips the matching drawing below.
+// =============================================================
+
+(function () {
+  const INK = '#2B2129';
+  const SHADOW = '#2B212938';
+  const CREAM = '#F4EAD8';
+  const MAUVE = '#A9779E';
+  const PLUM = '#6F4A68';
+  const OCHRE = '#D9A752';
+
+  // ---------- color helpers ----------
+  const cache = {};
+  function rgba(hex) {
+    if (cache[hex]) return cache[hex];
+    let h = hex.replace('#', '');
+    if (h.length === 3) h = h.split('').map((ch) => ch + ch).join('');
+    const c = [
+      parseInt(h.slice(0, 2), 16),
+      parseInt(h.slice(2, 4), 16),
+      parseInt(h.slice(4, 6), 16),
+      h.length === 8 ? parseInt(h.slice(6, 8), 16) : 255
+    ];
+    cache[hex] = c;
+    return c;
+  }
+  function toHex(c) {
+    return '#' + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
+  }
+  function mix(a, b, t) {
+    const A = rgba(a), B = rgba(b);
+    return toHex([0, 1, 2].map((i) => A[i] + (B[i] - A[i]) * t));
+  }
+  // Negative amount = darker (toward warm ink), positive = lighter (toward cream).
+  function shade(hex, amt) {
+    return amt < 0 ? mix(hex, '#1E1519', -amt) : mix(hex, '#FFF8EE', amt);
+  }
+
+  // Small seeded random numbers, so the map looks the same every visit.
+  function rng(seed) {
+    return function () {
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // ---------- Pix: a tiny grid of pixels ----------
+  class Pix {
+    constructor(w, h) {
+      this.w = w; this.h = h;
+      this.d = new Uint8ClampedArray(w * h * 4); // picture
+      this.u = new Uint8ClampedArray(w * h * 4); // soft shadow underneath
+    }
+    set(x, y, hex) {
+      x = Math.floor(x); y = Math.floor(y);
+      if (!hex || x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+      const c = rgba(hex), i = (y * this.w + x) * 4;
+      this.d[i] = c[0]; this.d[i + 1] = c[1]; this.d[i + 2] = c[2]; this.d[i + 3] = c[3];
+    }
+    clear(x, y) {
+      if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
+      this.d[(y * this.w + x) * 4 + 3] = 0;
+    }
+    on(x, y) {
+      if (x < 0 || y < 0 || x >= this.w || y >= this.h) return false;
+      return this.d[(y * this.w + x) * 4 + 3] > 0;
+    }
+    paint(x, y, c) { this.set(x, y, typeof c === 'function' ? c(x, y) : c); }
+    rect(x0, y0, x1, y1, c) {
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.paint(x, y, c);
+    }
+    ellipse(cx, cy, rx, ry, c) {
+      for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+        for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+          const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+          if (dx * dx + dy * dy <= 1) this.paint(x, y, c);
+        }
+      }
+    }
+    // Rows of a shape given left/right edges per row.
+    rows(y0, y1, edges, c) {
+      for (let y = y0; y <= y1; y++) {
+        const [l, r] = edges(y);
+        for (let x = Math.round(l); x <= Math.round(r); x++) this.paint(x, y, c);
+      }
+    }
+    shadow(cx, cy, rx, ry, hex) {
+      const c = rgba(hex || SHADOW);
+      for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+        for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+          const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+          if (dx * dx + dy * dy <= 1 && x >= 0 && y >= 0 && x < this.w && y < this.h) {
+            const i = (y * this.w + x) * 4;
+            this.u[i] = c[0]; this.u[i + 1] = c[1]; this.u[i + 2] = c[2]; this.u[i + 3] = c[3];
+          }
+        }
+      }
+    }
+    // Draw a 1-pixel ink line around everything that is filled in.
+    outline(hex) {
+      const marks = [];
+      for (let y = 0; y < this.h; y++) {
+        for (let x = 0; x < this.w; x++) {
+          if (this.on(x, y)) continue;
+          if (this.on(x - 1, y) || this.on(x + 1, y) || this.on(x, y - 1) || this.on(x, y + 1)) marks.push([x, y]);
+        }
+      }
+      marks.forEach(([x, y]) => this.set(x, y, hex || INK));
+      return this;
+    }
+    // Copy another Pix on top of this one.
+    stamp(src, ox, oy) {
+      for (let y = 0; y < src.h; y++) {
+        for (let x = 0; x < src.w; x++) {
+          const i = (y * src.w + x) * 4;
+          if (src.d[i + 3] > 0) this.set(ox + x, oy + y, toHex([src.d[i], src.d[i + 1], src.d[i + 2]]));
+        }
+      }
+    }
+    mirror() {
+      const m = new Pix(this.w, this.h);
+      for (let y = 0; y < this.h; y++) {
+        for (let x = 0; x < this.w; x++) {
+          const a = (y * this.w + x) * 4, b = (y * this.w + (this.w - 1 - x)) * 4;
+          for (let k = 0; k < 4; k++) { m.d[b + k] = this.d[a + k]; m.u[b + k] = this.u[a + k]; }
+        }
+      }
+      return m;
+    }
+    drawTo(ctx, ox, oy) {
+      const img = ctx.createImageData(this.w, this.h);
+      for (let i = 0; i < this.d.length; i += 4) {
+        const src = this.d[i + 3] > 0 ? this.d : this.u;
+        img.data[i] = src[i]; img.data[i + 1] = src[i + 1]; img.data[i + 2] = src[i + 2]; img.data[i + 3] = src[i + 3];
+      }
+      ctx.putImageData(img, ox, oy);
+    }
+  }
+
+  function canvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    return c;
+  }
+
+  // A rounded cap: the top row is pulled in 2 pixels, the next row 1.
+  function dome(p, x0, x1, top, bottom, c) {
+    for (let y = top; y <= bottom; y++) {
+      const inset = y === top ? 2 : y === top + 1 ? 1 : 0;
+      p.rect(x0 + inset, y, x1 - inset, y, c);
+    }
+  }
+
+  // Draws a little picture from text rows. Each letter is a color from key.
+  function glyph(p, rows, ox, oy, key) {
+    rows.forEach((row, y) => {
+      [...row].forEach((ch, x) => { if (key[ch]) p.set(ox + x, oy + y, key[ch]); });
+    });
+  }
+
+  // =============================================================
+  // CHARACTERS
+  // Each sheet is 3 columns x 4 rows of 32 x 36 pixel frames.
+  // Rows: facing down, left, right, up. Columns: step, stand, step.
+  // Feet touch the ground 2 pixels above the bottom of each frame.
+  // =============================================================
+  const FW = 32, FH = 36;
+
+  function palette(look) {
+    const C = {};
+    C.skin = look.skin;
+    C.skinShade = shade(look.skin, -0.2);
+    C.blush = mix(look.skin, '#E08AA6', 0.42);
+    C.mouth = shade(look.skin, -0.42);
+    C.hair = look.hair;
+    C.hairLight = shade(look.hair, 0.2);
+    C.scalp = mix(look.hair, look.skin, 0.55);
+    C.top = look.top;
+    C.topShade = shade(look.top, -0.18);
+    C.sleeve = look.sleeves || look.top;
+    C.sleeveShade = shade(C.sleeve, -0.18);
+    C.bottom = look.bottom;
+    C.bottomShade = shade(look.bottom, -0.18);
+    C.legs = look.legs === 'skin' ? look.skin : look.bottom;
+    C.legsShade = shade(C.legs, -0.22);
+    C.shoes = '#3A2C33';
+    C.accent = look.accent || OCHRE;
+    return C;
+  }
+
+  const tex = {
+    locs: (C) => (x, y) => (x % 3 === 0 ? C.hairLight : C.hair),
+    curls: (C) => (x, y) => ((x * 3 + y * 5) % 7 === 0 ? C.hairLight : C.hair),
+    braids: (C) => (x, y) => ((x + y) % 3 === 0 ? C.hairLight : C.hair),
+    twists: (C) => (x, y) => ((x + y * 2) % 4 === 0 ? C.hairLight : C.hair),
+    waves: (C) => (x, y) => (((x + (y % 2) * 2) % 4) === 0 ? C.hairLight : C.hair),
+    rowsV: (C) => (x, y) => (x % 3 === 1 ? C.scalp : C.hair),
+    rowsH: (C) => (x, y) => (y % 3 === 1 ? C.scalp : C.hair)
+  };
+
+  // Hairstyles. "behind" draws before the body, "front" after the head.
+  const HAIR = {
+    locs: {
+      behind(p, C, dir) {
+        if (dir === 'left') p.rect(17, 18, 24, 27, tex.locs(C));
+      },
+      front(p, C, dir) {
+        const T = tex.locs(C);
+        if (dir === 'down') {
+          dome(p, 8, 23, 5, 9, T);
+          p.rect(7, 9, 9, 26, T); p.rect(22, 9, 24, 26, T);
+          p.clear(8, 26); p.clear(23, 26);
+          p.rect(7, 22, 9, 22, C.accent); p.rect(22, 19, 24, 19, C.accent);
+        } else if (dir === 'left') {
+          dome(p, 9, 23, 5, 9, T);
+          p.rect(15, 9, 23, 19, T);
+          p.rect(20, 23, 24, 23, C.accent);
+        } else {
+          dome(p, 8, 23, 5, 9, T);
+          p.rect(7, 9, 24, 27, T);
+          p.clear(8, 27); p.clear(11, 27); p.clear(14, 27); p.clear(17, 27); p.clear(20, 27); p.clear(23, 27);
+          p.rect(7, 22, 10, 22, C.accent); p.rect(20, 20, 24, 20, C.accent);
+        }
+      }
+    },
+    afro: {
+      behind(p, C, dir) {
+        if (dir === 'down') p.ellipse(15.5, 11, 11, 9.2, tex.curls(C));
+        if (dir === 'left') p.ellipse(17.5, 11, 10.5, 9.2, tex.curls(C));
+      },
+      front(p, C, dir) {
+        const T = tex.curls(C);
+        if (dir === 'down') { dome(p, 9, 22, 7, 9, T); p.rect(9, 10, 9, 12, T); p.rect(22, 10, 22, 12, T); }
+        else if (dir === 'left') { dome(p, 9, 22, 7, 9, T); p.rect(16, 10, 22, 17, T); }
+        else p.ellipse(15.5, 11, 11, 9.2, T);
+      }
+    },
+    twists: {
+      behind() {},
+      front(p, C, dir) {
+        const T = tex.twists(C);
+        const bottom = dir === 'up' ? 18 : 9;
+        dome(p, 9, 22, 4, bottom, T);
+        for (let x = 9; x <= 22; x += 2) p.clear(x, 4);
+        if (dir === 'down') { p.rect(9, 10, 9, 11, T); p.rect(22, 10, 22, 11, T); }
+        if (dir === 'left') p.rect(17, 10, 22, 15, T);
+      }
+    },
+    fade: {
+      behind() {},
+      front(p, C, dir) {
+        const faded = mix(C.hair, C.skin, 0.45);
+        if (dir === 'down') { dome(p, 9, 22, 6, 8, C.hair); p.rect(9, 9, 9, 12, faded); p.rect(22, 9, 22, 12, faded); }
+        else if (dir === 'left') { dome(p, 9, 22, 6, 8, C.hair); p.rect(18, 9, 22, 12, C.hair); p.rect(17, 13, 22, 16, faded); }
+        else { dome(p, 9, 22, 6, 13, C.hair); p.rect(9, 14, 22, 18, faded); }
+      }
+    },
+    braids: {
+      behind(p, C, dir) {
+        if (dir === 'left') {
+          p.rect(17, 18, 24, 28, tex.braids(C));
+          [18, 20, 22, 24].forEach((x) => p.set(x, 29, C.accent));
+        }
+      },
+      front(p, C, dir) {
+        const T = tex.braids(C);
+        if (dir === 'down') {
+          dome(p, 9, 22, 6, 9, T);
+          p.rect(15, 7, 16, 9, C.scalp);
+          p.rect(6, 9, 9, 28, T); p.rect(22, 9, 25, 28, T);
+          [6, 8, 23, 25].forEach((x) => p.set(x, 29, C.accent));
+        } else if (dir === 'left') {
+          dome(p, 9, 22, 6, 9, T);
+          p.rect(16, 10, 23, 19, T);
+        } else {
+          dome(p, 9, 22, 6, 9, T);
+          p.rect(7, 9, 24, 28, T);
+          for (let x = 7; x <= 24; x += 2) p.set(x, 29, C.accent);
+        }
+      }
+    },
+    puffs: {
+      behind() {},
+      front(p, C, dir) {
+        const T = tex.curls(C);
+        if (dir === 'down') {
+          dome(p, 9, 22, 7, 9, T);
+          p.rect(15, 8, 16, 9, C.scalp);
+          p.ellipse(9.5, 6, 4.6, 4.6, T); p.ellipse(22.5, 6, 4.6, 4.6, T);
+          p.rect(10, 10, 12, 10, C.accent); p.rect(19, 10, 21, 10, C.accent);
+        } else if (dir === 'left') {
+          dome(p, 9, 22, 7, 9, T);
+          p.rect(17, 10, 22, 16, T);
+          p.ellipse(18.5, 5.5, 5, 4.6, T);
+          p.rect(16, 9, 20, 9, C.accent);
+        } else {
+          dome(p, 9, 22, 7, 18, T);
+          p.ellipse(9.5, 6, 4.6, 4.6, T); p.ellipse(22.5, 6, 4.6, 4.6, T);
+          p.rect(10, 10, 12, 10, C.accent); p.rect(19, 10, 21, 10, C.accent);
+        }
+      }
+    },
+    cornrows: {
+      behind() {},
+      front(p, C, dir) {
+        if (dir === 'down') dome(p, 9, 22, 6, 9, tex.rowsV(C));
+        else if (dir === 'left') { dome(p, 9, 22, 6, 9, tex.rowsH(C)); p.rect(16, 10, 22, 15, tex.rowsH(C)); }
+        else dome(p, 9, 22, 6, 18, tex.rowsV(C));
+      }
+    },
+    waves: {
+      behind() {},
+      front(p, C, dir) {
+        const T = tex.waves(C);
+        if (dir === 'down') { dome(p, 9, 22, 7, 9, T); p.rect(9, 10, 9, 11, T); p.rect(22, 10, 22, 11, T); }
+        else if (dir === 'left') { dome(p, 9, 22, 7, 9, T); p.rect(17, 10, 22, 15, T); }
+        else dome(p, 9, 22, 7, 18, T);
+      }
+    },
+    bun: {
+      behind() {},
+      front(p, C, dir) {
+        if (dir === 'down') {
+          dome(p, 9, 22, 6, 9, C.hair);
+          p.ellipse(15.5, 4.2, 4.6, 3, C.hair);
+          p.rect(11, 7, 13, 7, C.hairLight);
+          p.rect(13, 6, 18, 6, C.accent);
+          p.rect(9, 10, 9, 11, C.hair); p.rect(22, 10, 22, 11, C.hair);
+        } else if (dir === 'left') {
+          dome(p, 9, 22, 6, 9, C.hair);
+          p.rect(16, 10, 22, 15, C.hair);
+          p.ellipse(18, 4.2, 4.6, 3, C.hair);
+          p.rect(16, 6, 20, 6, C.accent);
+        } else {
+          dome(p, 9, 22, 6, 18, C.hair);
+          p.ellipse(15.5, 4.2, 4.6, 3, C.hair);
+          p.rect(13, 6, 18, 6, C.accent);
+        }
+      }
+    },
+    // short straight hair with a swept fringe
+    straight: {
+      behind() {},
+      front(p, C, dir) {
+        if (dir === 'down') {
+          dome(p, 9, 22, 6, 9, C.hair);
+          p.rect(10, 10, 16, 10, C.hair); p.rect(10, 11, 13, 11, C.hair);
+          p.rect(9, 10, 9, 12, C.hair); p.rect(22, 10, 22, 12, C.hair);
+          p.rect(12, 7, 16, 7, C.hairLight);
+        } else if (dir === 'left') {
+          dome(p, 9, 22, 6, 9, C.hair);
+          p.rect(9, 10, 12, 11, C.hair); p.rect(17, 10, 22, 15, C.hair);
+          p.rect(12, 7, 16, 7, C.hairLight);
+        } else {
+          dome(p, 9, 22, 6, 18, C.hair);
+          p.rect(12, 7, 18, 7, C.hairLight);
+        }
+      }
+    },
+    // chin-length bob with straight bangs
+    bob: {
+      behind() {},
+      front(p, C, dir) {
+        if (dir === 'down') {
+          dome(p, 8, 23, 6, 11, C.hair);
+          p.rect(7, 10, 9, 19, C.hair); p.rect(22, 10, 24, 19, C.hair);
+          p.rect(11, 7, 14, 7, C.hairLight);
+          p.rect(19, 9, 20, 9, C.accent);
+        } else if (dir === 'left') {
+          dome(p, 8, 23, 6, 11, C.hair);
+          p.rect(15, 10, 24, 19, C.hair);
+          p.rect(11, 7, 14, 7, C.hairLight);
+          p.rect(17, 9, 18, 9, C.accent);
+        } else {
+          dome(p, 8, 23, 6, 19, C.hair);
+          p.rect(7, 10, 24, 19, C.hair);
+          p.rect(11, 7, 18, 7, C.hairLight);
+        }
+      }
+    },
+    // one long braid over the shoulder
+    braid: {
+      behind(p, C, dir) {
+        if (dir === 'left') p.rect(17, 18, 21, 23, C.hair);
+      },
+      front(p, C, dir) {
+        const T = tex.braids(C);
+        if (dir === 'down') {
+          dome(p, 9, 22, 6, 9, C.hair);
+          p.rect(13, 7, 13, 9, C.scalp);
+          p.rect(9, 10, 9, 15, C.hair); p.rect(22, 10, 22, 13, C.hair);
+          p.rect(21, 12, 24, 26, T);
+          p.rect(21, 25, 24, 25, C.accent);
+          p.rect(22, 27, 23, 28, C.hair);
+          p.rect(10, 7, 12, 7, C.hairLight);
+        } else if (dir === 'left') {
+          dome(p, 9, 22, 6, 9, C.hair);
+          p.rect(16, 10, 22, 18, C.hair);
+          p.rect(10, 7, 12, 7, C.hairLight);
+        } else {
+          dome(p, 9, 22, 6, 18, C.hair);
+          p.rect(20, 17, 23, 26, T);
+          p.rect(20, 25, 23, 25, C.accent);
+          p.rect(21, 27, 22, 28, C.hair);
+        }
+      }
+    },
+    // short, a little messy on top
+    tousled: {
+      behind() {},
+      front(p, C, dir) {
+        const T = (x, y) => ((x + y) % 4 === 0 ? C.hairLight : C.hair);
+        const bottom = dir === 'up' ? 18 : 9;
+        dome(p, 9, 22, 5, bottom, T);
+        [10, 13, 14, 16, 17, 20, 21].forEach((x) => p.clear(x, 5));
+        if (dir === 'down') { p.set(11, 10, C.hair); p.set(12, 10, C.hair); p.set(17, 10, C.hair); p.rect(9, 10, 9, 11, C.hair); p.rect(22, 10, 22, 11, C.hair); }
+        if (dir === 'left') { p.rect(9, 10, 10, 10, C.hair); p.rect(17, 10, 22, 15, T); }
+      }
+    },
+    // short wavy hair
+    wavy: {
+      behind() {},
+      front(p, C, dir) {
+        const T = (x, y) => ((x + Math.floor(y / 2)) % 3 === 0 ? C.hairLight : C.hair);
+        if (dir === 'down') { dome(p, 9, 22, 5, 9, T); p.rect(9, 10, 9, 12, C.hair); p.rect(22, 10, 22, 12, C.hair); }
+        else if (dir === 'left') { dome(p, 9, 22, 5, 9, T); p.rect(17, 10, 22, 15, T); }
+        else dome(p, 9, 22, 5, 18, T);
+      }
+    }
+  };
+
+  function legsFront(p, C, step) {
+    const liftL = step === 1 ? 1 : 0;
+    const liftR = step === -1 ? 1 : 0;
+    p.rect(12, 30, 14, 31 - liftL, C.legs);
+    p.rect(12, 32 - liftL, 14, 33 - liftL, C.shoes);
+    p.rect(17, 30, 19, 31 - liftR, C.legs);
+    p.rect(17, 32 - liftR, 19, 33 - liftR, C.shoes);
+  }
+
+  function legsSide(p, C, step) {
+    if (step === 0) {
+      p.rect(14, 30, 17, 31, C.legs);
+      p.rect(13, 32, 17, 33, C.shoes);
+      return;
+    }
+    const frontC = step === -1 ? C.legs : C.legsShade;
+    const backC = step === -1 ? C.legsShade : C.legs;
+    p.rect(17, 30, 19, 31, backC);
+    p.rect(17, 32, 20, 33, C.shoes);
+    p.rect(11, 30, 13, 31, frontC);
+    p.rect(10, 32, 13, 33, C.shoes);
+  }
+
+  function bodyFront(p, look, C, back) {
+    // torso and arms
+    p.rect(10, 20, 21, 26, C.top);
+    p.rect(10, 21, 10, 26, C.topShade); p.rect(21, 21, 21, 26, C.topShade);
+    p.rect(8, 21, 9, 25, C.sleeve); p.rect(22, 21, 23, 25, C.sleeve);
+    p.rect(8, 25, 9, 25, C.sleeveShade); p.rect(22, 25, 23, 25, C.sleeveShade);
+    p.rect(8, 26, 9, 26, C.skin); p.rect(22, 26, 23, 26, C.skin);
+    // bottoms
+    if (look.dress) {
+      p.rect(10, 26, 21, 29, C.bottom);
+      p.rect(10, 29, 21, 29, C.bottomShade);
+    } else {
+      p.rect(11, 27, 20, 29, C.bottom);
+      p.rect(20, 27, 20, 29, C.bottomShade);
+      p.rect(15, 28, 16, 29, C.bottomShade);
+    }
+    if (back) {
+      if (look.overalls) { p.rect(12, 20, 12, 26, look.overalls); p.rect(19, 20, 19, 26, look.overalls); }
+      return;
+    }
+    p.rect(14, 20, 17, 20, C.skinShade);
+    if (look.inner) { p.rect(14, 20, 17, 21, look.inner); p.rect(15, 22, 16, 23, look.inner); }
+    if (look.collar) { p.rect(12, 20, 13, 20, look.collar); p.rect(18, 20, 19, 20, look.collar); }
+    if (look.apron) {
+      p.rect(11, 22, 20, 29, look.apron);
+      p.rect(12, 20, 12, 21, look.apron); p.rect(19, 20, 19, 21, look.apron);
+      p.rect(13, 25, 18, 25, shade(look.apron, -0.15));
+    }
+    if (look.overalls) {
+      p.rect(12, 22, 19, 26, look.overalls);
+      p.rect(12, 20, 12, 21, look.overalls); p.rect(19, 20, 19, 21, look.overalls);
+      p.rect(14, 24, 17, 24, shade(look.overalls, -0.15));
+      p.set(12, 22, OCHRE); p.set(19, 22, OCHRE);
+    }
+  }
+
+  function bodySide(p, look, C, step) {
+    p.rect(12, 20, 19, 26, C.top);
+    p.rect(19, 21, 19, 26, C.topShade);
+    if (look.dress) { p.rect(11, 26, 20, 29, C.bottom); p.rect(11, 29, 20, 29, C.bottomShade); }
+    else { p.rect(12, 27, 19, 29, C.bottom); p.rect(19, 27, 19, 29, C.bottomShade); }
+    p.rect(13, 20, 15, 20, C.skinShade);
+    if (look.inner) p.rect(12, 20, 13, 22, look.inner);
+    if (look.collar) p.rect(12, 20, 14, 20, look.collar);
+    if (look.apron) p.rect(11, 22, 11, 29, look.apron);
+    if (look.overalls) { p.rect(12, 22, 14, 26, look.overalls); p.rect(15, 20, 15, 22, look.overalls); }
+    const armX = step === -1 ? 13 : step === 1 ? 17 : 15;
+    p.rect(armX, 21, armX + 1, 25, C.sleeveShade);
+    p.rect(armX, 26, armX + 1, 26, C.skin);
+    return armX;
+  }
+
+  function head(p, C, dir) {
+    p.rect(9, 8, 22, 19, C.skin);
+    p.clear(9, 8); p.clear(22, 8); p.clear(9, 19); p.clear(22, 19);
+    p.rect(22, 9, 22, 18, C.skinShade);
+    p.rect(10, 19, 21, 19, C.skinShade);
+    const WHITE = '#FFF6EA';
+    if (dir === 'down') {
+      p.rect(8, 13, 8, 14, C.skin); p.rect(23, 13, 23, 14, C.skinShade);
+      p.rect(12, 14, 13, 15, INK); p.set(12, 14, WHITE);
+      p.rect(18, 14, 19, 15, INK); p.set(18, 14, WHITE);
+      p.rect(10, 17, 11, 17, C.blush); p.rect(20, 17, 21, 17, C.blush);
+      p.rect(15, 17, 16, 17, C.mouth);
+    } else if (dir === 'left') {
+      p.set(8, 15, C.skin);
+      p.rect(11, 14, 12, 15, INK); p.set(11, 14, WHITE);
+      p.set(11, 17, C.blush); p.set(12, 17, C.blush);
+      p.set(9, 17, C.mouth);
+      p.rect(16, 14, 16, 15, C.skinShade);
+    } else {
+      p.rect(8, 13, 8, 14, C.skinShade); p.rect(23, 13, 23, 14, C.skinShade);
+    }
+  }
+
+  function extras(p, look, C, dir, armX) {
+    const side = dir === 'left', front = dir === 'down';
+    if (look.beard && dir !== 'up') {
+      const B = tex.curls({ hair: C.hair, hairLight: C.hairLight });
+      if (front) {
+        p.rect(9, 14, 9, 18, B); p.rect(22, 14, 22, 18, B);
+        p.rect(10, 17, 21, 19, B); p.rect(12, 16, 19, 16, B);
+        p.clear(9, 19); p.clear(22, 19);
+        p.rect(15, 17, 16, 17, C.mouth);
+      } else {
+        p.rect(9, 17, 15, 19, B); p.rect(14, 13, 15, 16, B); p.rect(9, 16, 12, 16, B);
+        p.clear(9, 19);
+      }
+    }
+    if (look.mustache && dir !== 'up') {
+      if (front) { p.rect(14, 17, 17, 17, C.hair); p.set(13, 18, C.hair); p.set(18, 18, C.hair); }
+      if (side) { p.rect(9, 17, 10, 17, C.hair); p.set(9, 17, C.hair); }
+    }
+    if (look.freckles && dir !== 'up') {
+      const F = mix(C.skin, '#B8653F', 0.35);
+      if (front) [[12, 16], [19, 16]].forEach(([x, y]) => p.set(x, y, F));
+      if (side) p.set(12, 16, F);
+    }
+    if (look.glasses) {
+      const G = look.glasses;
+      const ring = (x0, y0) => {
+        p.rect(x0, y0, x0 + 3, y0, G); p.rect(x0, y0 + 3, x0 + 3, y0 + 3, G);
+        p.rect(x0, y0, x0, y0 + 3, G); p.rect(x0 + 3, y0, x0 + 3, y0 + 3, G);
+      };
+      if (front) { ring(11, 13); ring(17, 13); p.rect(15, 14, 16, 14, G); }
+      if (side) { ring(10, 13); p.rect(14, 14, 16, 14, G); }
+    }
+    if (look.headphones) {
+      const band = '#4A3D47';
+      if (front || dir === 'up') {
+        p.rect(10, 5, 21, 5, band); p.set(9, 6, band); p.set(22, 6, band);
+        p.rect(8, 7, 8, 10, band); p.rect(23, 7, 23, 10, band);
+        p.rect(7, 11, 8, 15, MAUVE); p.rect(23, 11, 24, 15, MAUVE);
+      }
+      if (side) { p.rect(12, 5, 17, 5, band); p.rect(17, 6, 17, 11, band); p.rect(15, 12, 18, 16, MAUVE); p.rect(16, 13, 17, 15, shade(MAUVE, -0.2)); }
+    }
+    if (look.bowtie) {
+      const D = shade(look.bowtie, -0.25);
+      if (front) { p.rect(13, 20, 14, 21, look.bowtie); p.rect(17, 20, 18, 21, look.bowtie); p.rect(15, 20, 16, 21, D); }
+      if (side) p.rect(11, 20, 12, 21, look.bowtie);
+    }
+    // things the villager holds
+    const item = look.item;
+    if (!item) return;
+    if (front) {
+      if (item === 'clipboard') {
+        p.rect(21, 23, 25, 29, '#F3E9D8'); p.rect(22, 23, 24, 23, '#7A6B73');
+        p.rect(22, 25, 24, 25, '#C9B9A4'); p.rect(22, 27, 24, 27, '#C9B9A4');
+        p.rect(22, 26, 23, 26, C.skin);
+      } else if (item === 'book') {
+        p.rect(5, 23, 9, 28, PLUM); p.rect(9, 24, 9, 27, '#F3E9D8'); p.rect(6, 25, 7, 25, OCHRE);
+        p.rect(8, 26, 9, 26, C.skin);
+      } else if (item === 'camera') {
+        p.set(11, 20, INK); p.set(12, 21, INK); p.set(20, 20, INK); p.set(19, 21, INK);
+        p.rect(13, 22, 18, 25, '#3D3139'); p.rect(15, 23, 16, 24, '#9CC9CB'); p.set(17, 22, OCHRE);
+      } else if (item === 'briefcase') {
+        p.rect(4, 27, 10, 31, '#8A5A3C'); p.rect(4, 27, 10, 27, '#A9714C'); p.set(7, 29, OCHRE);
+        p.rect(6, 26, 8, 26, '#5E3D2A'); p.rect(8, 26, 9, 26, C.skin);
+      } else if (item === 'pencil') {
+        p.rect(24, 21, 24, 26, OCHRE); p.set(24, 20, '#E59AA0'); p.set(24, 27, '#6B4A3A');
+        p.rect(22, 26, 23, 26, C.skin);
+      }
+    } else if (side) {
+      if (item === 'clipboard') { p.rect(armX - 3, 22, armX, 28, '#F3E9D8'); p.rect(armX - 2, 22, armX - 1, 22, '#7A6B73'); p.rect(armX, 26, armX + 1, 26, C.skin); }
+      if (item === 'book') { p.rect(armX - 2, 23, armX + 1, 27, PLUM); p.rect(armX, 26, armX + 1, 26, C.skin); }
+      if (item === 'camera') { p.rect(9, 22, 12, 25, '#3D3139'); p.set(9, 23, '#9CC9CB'); p.set(9, 24, '#9CC9CB'); }
+      if (item === 'briefcase') { p.rect(armX - 2, 27, armX + 3, 31, '#8A5A3C'); p.rect(armX - 2, 27, armX + 3, 27, '#A9714C'); }
+      if (item === 'pencil') { p.rect(armX - 1, 21, armX - 1, 26, OCHRE); p.set(armX - 1, 20, '#E59AA0'); }
+    } else if (item === 'briefcase') {
+      p.rect(21, 27, 27, 31, '#8A5A3C'); p.rect(21, 27, 27, 27, '#A9714C');
+    }
+  }
+
+  function figure(look, dir, step) {
+    const C = palette(look);
+    const style = HAIR[look.hairStyle] || HAIR.bun;
+    const p = new Pix(FW, FH);
+    p.shadow(15.5, 33.6, 7.5, 2);
+    style.behind(p, C, dir);
+    let armX = 15;
+    if (dir === 'left') { legsSide(p, C, step); armX = bodySide(p, look, C, step); }
+    else { legsFront(p, C, step); bodyFront(p, look, C, dir === 'up'); }
+    head(p, C, dir);
+    style.front(p, C, dir);
+    extras(p, look, C, dir, armX);
+    p.outline(INK);
+    return p;
+  }
+
+  function characterSheet(look) {
+    const c = canvas(FW * 3, FH * 4);
+    const ctx = c.getContext('2d');
+    const dirs = ['down', 'left', 'right', 'up'];
+    dirs.forEach((dir, row) => {
+      [-1, 0, 1].forEach((step, col) => {
+        const p = dir === 'right' ? figure(look, 'left', step).mirror() : figure(look, dir, step);
+        p.drawTo(ctx, col * FW, row * FH);
+      });
+    });
+    return { canvas: c, frameWidth: FW, frameHeight: FH, feet: 34 / 36 };
+  }
+
+  // =============================================================
+  // BUILDINGS
+  // Drawn at half size. The front door is always at the bottom.
+  // =============================================================
+  const W_CREAM = { wall: '#F4EAD8', wallShade: '#E0CFB6' };
+  const W_SOFT = { wall: '#EEDFE6', wallShade: '#D9C4CF' };
+  const W_STONE = { wall: '#EFE6D6', wallShade: '#D7C9B1' };
+  const ROOF = {
+    mauve: { roof: '#A9779E', shade: '#8C5D82', light: '#BE93B4' },
+    plum: { roof: '#6F4A68', shade: '#573853', light: '#87607F' },
+    ink: { roof: '#4A3D47', shade: '#382D36', light: '#5E4F5B' },
+    ochre: { roof: '#D4A55A', shade: '#B78942', light: '#E5C083' }
+  };
+  const WIN = { frame: '#FFF9EE', dark: '#4B3F4D', darkHi: '#62546A', lit: '#F6CF6E', litHi: '#FCE9AE' };
+
+  const ICONS = {
+    shirt: ['.##.##.', '#######', '#######', '.#####.', '.#####.', '.#####.'],
+    camera: ['.##....', '#######', '###c###', '##c#c##', '###c###', '#######'],
+    book: ['##...##', '#c#.#c#', '#cc#cc#', '#cc#cc#', '#cc#cc#', '.##.##.'],
+    pencil: ['.....##', '....#o#', '...#o#.', '..#o#..', '.#o#...', '##.....'],
+    chart: ['.....#.', '...#.#.', '...#.#.', '.#.#.#.', '.#.#.#.', '#######'],
+    bag: ['..###..', '.#...#.', '#######', '#mmmmm#', '#mmmmm#', '#######']
+  };
+  const ICON_KEY = { '#': INK, c: '#F3E9D8', o: OCHRE, m: MAUVE };
+
+  function roof(p, o) {
+    const R = o.roof;
+    const top = o.roofTop, bottom = o.eave;
+    const inset = o.roofInset;
+    const edges = (y) => {
+      const t = (y - top) / (bottom - top);
+      return [inset + (1 - inset) * t, (o.W - 1 - inset) + ((o.W - 2) - (o.W - 1 - inset)) * t];
+    };
+    p.rows(top, bottom, edges, (x, y) => {
+      const k = y - top;
+      if (y >= bottom - 1) return R.shade;
+      if (k === 0) return R.light;
+      if (o.thatch) return ((x * 7 + Math.floor(k / 2) * 3) % 5 === 0) ? R.shade : R.roof;
+      if (k % 4 === 3) return R.shade;
+      const band = Math.floor(k / 4);
+      return ((x + (band % 2) * 3) % 6 === 0) ? R.shade : R.roof;
+    });
+    if (o.thatch) {
+      // round off the top corners for a soft thatched look
+      const [l, r] = edges(top);
+      for (let i = 0; i < 3; i++) { p.clear(Math.round(l) + i, top); p.clear(Math.round(r) - i, top); }
+      p.clear(Math.round(edges(top + 1)[0]), top + 1); p.clear(Math.round(edges(top + 1)[1]), top + 1);
+    }
+  }
+
+  function wall(p, o) {
+    p.rect(5, o.eave, o.W - 6, o.H - 2, o.siding ? (x, y) => ((y - o.eave) % 4 === 3 ? o.wallShade : o.wall) : o.wall);
+    p.rect(o.W - 6, o.eave, o.W - 6, o.H - 2, o.wallShade);
+    p.rect(5, o.eave + 1, o.W - 6, o.eave + 1, o.wallShade);
+    // stone foundation
+    p.rect(5, o.H - 5, o.W - 6, o.H - 2, (x, y) => (((x + (y % 2) * 3) % 6 === 0) || y === o.H - 5 ? '#B4A588' : '#CFC1A6'));
+  }
+
+  function windowAt(p, x, y, w, h, lit, opts) {
+    opts = opts || {};
+    p.rect(x, y, x + w - 1, y + h - 1, WIN.frame);
+    p.rect(x + 1, y + 1, x + w - 2, y + h - 2, lit ? WIN.lit : WIN.dark);
+    p.set(x + 1, y + 1, lit ? WIN.litHi : WIN.darkHi); p.set(x + 2, y + 1, lit ? WIN.litHi : WIN.darkHi);
+    const mx = x + Math.floor(w / 2), my = y + Math.floor(h / 2);
+    p.rect(mx, y, mx, y + h - 1, WIN.frame);
+    if (!opts.noCross) p.rect(x, my, x + w - 1, my, WIN.frame);
+    if (opts.arch) { p.clear(x, y); p.clear(x + w - 1, y); }
+    p.rect(x - 1, y + h, x + w, y + h, opts.sill || '#D7C9B1');
+    if (opts.shutters) {
+      p.rect(x - 3, y, x - 2, y + h - 1, opts.shutters); p.rect(x + w + 1, y, x + w + 2, y + h - 1, opts.shutters);
+    }
+    if (opts.flowers) {
+      p.rect(x, y + h + 1, x + w - 1, y + h + 2, '#9C6B4A');
+      for (let i = 0; i < w; i++) p.set(x + i, y + h, i % 2 ? '#7E9864' : [MAUVE, '#FFF6EA', OCHRE][i % 3]);
+    }
+  }
+
+  function doorAt(p, x, w, h, bottom, color, opts) {
+    opts = opts || {};
+    const top = bottom - h + 1;
+    p.rect(x - 1, top - 1, x + w, bottom, opts.frame || '#D7C9B1');
+    p.rect(x, top, x + w - 1, bottom, color);
+    p.clear(x - 1, top - 1); p.clear(x + w, top - 1);
+    p.set(x, top, opts.frame || '#D7C9B1'); p.set(x + w - 1, top, opts.frame || '#D7C9B1');
+    if (opts.double) p.rect(x + Math.floor(w / 2), top + 1, x + Math.floor(w / 2), bottom, shade(color, -0.25));
+    else p.rect(x + 2, top + 3, x + w - 3, top + 3, shade(color, -0.2));
+    if (opts.glass) p.rect(x + 2, top + 2, x + w - 3, top + Math.floor(h / 3), WIN.dark);
+    p.set(x + w - 3, top + Math.floor(h / 2), OCHRE);
+  }
+
+  function signAt(p, cx, y, icon) {
+    const rows = ICONS[icon];
+    const w = rows[0].length + 6, h = rows.length + 4;
+    const x = Math.round(cx - w / 2);
+    p.rect(x, y, x + w - 1, y + h - 1, '#9C6B4A');
+    p.rect(x + 1, y + 1, x + w - 2, y + h - 2, '#FBF4E8');
+    glyph(p, rows, x + 3, y + 2, ICON_KEY);
+  }
+
+  function lanternBracket(p, x, y) {
+    p.rect(x, y, x + 3, y, INK);
+    p.rect(x, y, x, y + 1, INK);
+  }
+
+  const BUILDINGS = {
+    'town-hall'(lit) {
+      const o = { W: 128, H: 120, roofTop: 40, eave: 66, roofInset: 18, ...W_CREAM, roof: ROOF.mauve };
+      const p = new Pix(o.W, o.H);
+      p.shadow(64, 118, 62, 3);
+      wall(p, o);
+      roof(p, o);
+      // bell tower in front of the roof
+      p.rect(51, 26, 76, 66, '#F4EAD8'); p.rect(76, 26, 76, 66, '#E0CFB6');
+      p.rect(55, 29, 72, 41, WIN.dark); p.clear(55, 29); p.clear(72, 29);
+      p.ellipse(63.5, 36, 4.2, 4.5, OCHRE); p.rect(59, 39, 68, 40, OCHRE); p.rect(62, 32, 65, 33, '#E9C47A');
+      p.rect(63, 41, 64, 41, INK);
+      p.ellipse(63.5, 53, 6, 6, MAUVE); p.ellipse(63.5, 53, 3.6, 3.6, '#F4EAD8'); p.rect(63, 49, 64, 57, MAUVE); p.rect(59, 53, 68, 53, MAUVE);
+      // pointed tower roof
+      p.rows(9, 26, (y) => { const t = (y - 9) / 17; return [63.5 - 1 - t * 13.5, 63.5 + t * 13.5]; },
+        (x, y) => (y >= 25 ? ROOF.plum.shade : ((x + y) % 5 === 0 ? ROOF.plum.shade : ROOF.plum.roof)));
+      // dove weathervane
+      p.rect(63, 5, 64, 9, INK);
+      glyph(p, ['..cc...', '.cccc.#', 'ccccccc', '..cc...'], 59, 1, { c: '#FFF6EA', '#': OCHRE });
+      // columns, door, windows
+      [44, 80].forEach((x) => { p.rect(x, 70, x + 3, 114, '#FBF4E8'); p.rect(x + 3, 70, x + 3, 114, '#E0CFB6'); p.rect(x - 1, 68, x + 4, 69, '#E0CFB6'); });
+      doorAt(p, 55, 18, 26, 117, PLUM, { double: true });
+      [[14, 78], [28, 78], [88, 78], [102, 78]].forEach(([x, y]) => windowAt(p, x, y, 11, 15, lit, { arch: true, flowers: true }));
+      p.rect(51, 118, 76, 119, '#CFC1A6');
+      lanternBracket(p, 76, 92);
+      return { p, door: { x: 64, w: 18 }, lantern: { x: 79, y: 93 } };
+    },
+    'sketch-cottage'(lit) {
+      const o = { W: 88, H: 80, roofTop: 6, eave: 38, roofInset: 14, thatch: true, ...W_CREAM, roof: ROOF.ochre };
+      const p = new Pix(o.W, o.H);
+      p.shadow(44, 78, 42, 3);
+      wall(p, o);
+      roof(p, o);
+      p.ellipse(22, 54, 7, 7, MAUVE); p.ellipse(22, 54, 5, 5, lit ? WIN.lit : WIN.dark);
+      p.rect(22, 49, 22, 59, MAUVE); p.rect(17, 54, 27, 54, MAUVE); p.set(20, 51, lit ? WIN.litHi : WIN.darkHi);
+      windowAt(p, 60, 48, 12, 12, lit, { flowers: true });
+      doorAt(p, 38, 12, 22, 77, MAUVE, {});
+      p.rect(38, 66, 49, 66, shade(MAUVE, -0.25));
+      signAt(p, 44, 42, 'pencil');
+      lanternBracket(p, 50, 61);
+      return { p, door: { x: 44, w: 12 }, lantern: { x: 53, y: 62 } };
+    },
+    workshop(lit) {
+      const o = { W: 96, H: 88, roofTop: 8, eave: 40, roofInset: 14, siding: true, wall: '#D8B48E', wallShade: '#BE9670', roof: ROOF.ink };
+      const p = new Pix(o.W, o.H);
+      p.shadow(48, 86, 46, 3);
+      p.rect(68, 2, 76, 24, (x, y) => (((x + (y % 2) * 2) % 4 === 0) || y % 3 === 0 ? '#9E5C40' : '#B9714F'));
+      p.rect(67, 1, 77, 3, '#4A3D47');
+      wall(p, o);
+      roof(p, o);
+      windowAt(p, 12, 52, 13, 12, lit, { flowers: true });
+      windowAt(p, 71, 52, 13, 12, lit, { flowers: true });
+      doorAt(p, 36, 24, 28, 85, '#9C6B4A', { double: true, frame: '#7E5238' });
+      for (let i = 0; i < 12; i++) { p.set(37 + i, 60 + i * 2, '#7E5238'); p.set(58 - i, 60 + i * 2, '#7E5238'); }
+      signAt(p, 48, 44, 'shirt');
+      lanternBracket(p, 61, 64);
+      return { p, door: { x: 48, w: 24 }, lantern: { x: 64, y: 65 } };
+    },
+    'photo-studio'(lit) {
+      const o = { W: 96, H: 88, roofTop: 6, eave: 40, roofInset: 14, ...W_SOFT, roof: ROOF.plum };
+      const p = new Pix(o.W, o.H);
+      p.shadow(48, 86, 46, 3);
+      wall(p, o);
+      roof(p, o);
+      // big glass skylight for good light
+      p.rect(28, 13, 67, 31, '#CFE3E4');
+      p.rect(28, 13, 67, 13, '#4A3D47'); p.rect(28, 31, 67, 31, '#4A3D47');
+      [28, 41, 54, 67].forEach((x) => p.rect(x, 13, x, 31, '#4A3D47'));
+      for (let i = 0; i < 8; i++) { p.set(31 + i, 28 - i * 2, '#F2FAFA'); p.set(44 + i, 28 - i * 2, '#F2FAFA'); }
+      windowAt(p, 10, 49, 24, 20, lit, { noCross: false });
+      windowAt(p, 70, 52, 14, 13, lit, { flowers: true });
+      doorAt(p, 43, 13, 24, 85, PLUM, { glass: true });
+      signAt(p, 49, 43, 'camera');
+      lanternBracket(p, 57, 64);
+      return { p, door: { x: 49, w: 13 }, lantern: { x: 60, y: 65 } };
+    },
+    'records-office'(lit) {
+      const o = { W: 96, H: 88, roofTop: 8, eave: 40, roofInset: 16, ...W_CREAM, roof: ROOF.mauve };
+      const p = new Pix(o.W, o.H);
+      p.shadow(48, 86, 46, 3);
+      p.rect(20, 4, 26, 22, '#B9714F'); p.rect(19, 3, 27, 5, '#4A3D47');
+      wall(p, o);
+      roof(p, o);
+      [[14, 50], [70, 50]].forEach(([x, y]) => windowAt(p, x, y, 12, 14, lit, { shutters: PLUM, flowers: true }));
+      doorAt(p, 42, 13, 24, 85, PLUM, {});
+      signAt(p, 48, 44, 'chart');
+      lanternBracket(p, 56, 64);
+      return { p, door: { x: 48, w: 13 }, lantern: { x: 59, y: 65 } };
+    },
+    library(lit) {
+      const o = { W: 96, H: 88, roofTop: 6, eave: 38, roofInset: 18, ...W_CREAM, roof: ROOF.plum };
+      const p = new Pix(o.W, o.H);
+      p.shadow(48, 86, 46, 3);
+      wall(p, o);
+      roof(p, o);
+      p.rect(4, 38, 91, 41, '#FBF4E8'); p.rect(4, 41, 91, 41, '#E0CFB6');
+      [8, 30, 62, 84].forEach((x) => { p.rect(x, 42, x + 3, 82, '#FBF4E8'); p.rect(x + 3, 42, x + 3, 82, '#E0CFB6'); });
+      windowAt(p, 15, 50, 11, 18, lit, { arch: true });
+      windowAt(p, 70, 50, 11, 18, lit, { arch: true });
+      doorAt(p, 41, 14, 26, 85, '#9C6B4A', { double: true, frame: '#7E5238' });
+      signAt(p, 48, 44, 'book');
+      lanternBracket(p, 56, 64);
+      return { p, door: { x: 48, w: 14 }, lantern: { x: 59, y: 65 } };
+    },
+    shopfront(lit) {
+      const o = { W: 96, H: 88, roofTop: 8, eave: 38, roofInset: 16, ...W_CREAM, roof: ROOF.mauve };
+      const p = new Pix(o.W, o.H);
+      p.shadow(48, 86, 46, 3);
+      wall(p, o);
+      roof(p, o);
+      // display window with little products inside
+      windowAt(p, 10, 54, 32, 22, lit, { noCross: true });
+      p.rect(14, 68, 20, 74, MAUVE); p.rect(20, 70, 21, 72, MAUVE); // mug
+      p.rect(25, 64, 34, 74, '#F3E9D8'); p.rect(23, 64, 36, 66, '#F3E9D8'); p.rect(28, 67, 31, 70, MAUVE); // tee
+      doorAt(p, 55, 14, 26, 85, PLUM, { glass: true });
+      windowAt(p, 74, 56, 12, 13, lit, { flowers: true });
+      // striped awning
+      for (let x = 6; x <= 89; x++) {
+        const stripe = Math.floor((x - 6) / 6) % 2 ? '#FBF4E8' : MAUVE;
+        p.rect(x, 42, x, 49, stripe);
+        if ((x - 6) % 6 < 4) p.set(x, 50, stripe);
+      }
+      p.rect(6, 42, 89, 42, shade(MAUVE, -0.2));
+      signAt(p, 48, 31, 'bag');
+      lanternBracket(p, 69, 67);
+      return { p, door: { x: 62, w: 14 }, lantern: { x: 72, y: 68 } };
+    },
+    bank(lit) {
+      const o = { W: 104, H: 92, roofTop: 6, eave: 30, roofInset: 18, ...W_STONE, roof: ROOF.ink };
+      const p = new Pix(o.W, o.H);
+      p.shadow(52, 90, 50, 3);
+      wall(p, o);
+      roof(p, o);
+      // pediment with a coin
+      p.rows(30, 44, (y) => { const t = (y - 30) / 14; return [52 - 4 - t * 44, 52 + 3 + t * 44]; }, '#FBF4E8');
+      p.rect(8, 44, 95, 46, '#E3D6BF');
+      p.ellipse(52, 38, 5, 5, OCHRE); p.ellipse(52, 38, 3, 3, '#E9C47A'); p.rect(52, 35, 52, 41, '#B98A42');
+      [12, 28, 70, 86].forEach((x) => { p.rect(x, 47, x + 4, 84, '#FBF4E8'); p.rect(x + 4, 47, x + 4, 84, '#E0CFB6'); p.rect(x - 1, 47, x + 5, 48, '#E0CFB6'); });
+      windowAt(p, 18, 56, 8, 14, lit, { arch: true });
+      windowAt(p, 78, 56, 8, 14, lit, { arch: true });
+      doorAt(p, 44, 16, 28, 89, '#4A3D47', { double: true, frame: '#B4A588' });
+      lanternBracket(p, 62, 66);
+      return { p, door: { x: 52, w: 16 }, lantern: { x: 65, y: 67 } };
+    }
+  };
+
+  function building(id) {
+    const draw = BUILDINGS[id];
+    if (!draw) return null;
+    const day = draw(false), lit = draw(true);
+    day.p.outline(INK); lit.p.outline(INK);
+    const c = canvas(day.p.w * 2, day.p.h);
+    const ctx = c.getContext('2d');
+    day.p.drawTo(ctx, 0, 0);
+    lit.p.drawTo(ctx, day.p.w, 0);
+    return { canvas: c, frameWidth: day.p.w, frameHeight: day.p.h, door: day.door, lantern: day.lantern };
+  }
+
+  // =============================================================
+  // PROPS
+  // =============================================================
+  function fountain() {
+    const w = 64, h = 56;
+    const c = canvas(w * 2, h);
+    const ctx = c.getContext('2d');
+    for (let f = 0; f < 2; f++) {
+      const p = new Pix(w, h);
+      p.shadow(32, 52, 31, 3.5);
+      const stone = '#E6DAC2', stoneShade = '#C9B998', stoneLight = '#F6EEDD';
+      const water = '#9FCFD0', waterShade = '#7FB6B9', waterLight = '#DDF2EF';
+      p.ellipse(32, 47, 30, 6, stoneShade);
+      p.rect(2, 38, 61, 47, (x, y) => (y === 47 ? stoneShade : ((x + (y % 2) * 4) % 8 === 0 ? stoneShade : stone)));
+      p.ellipse(32, 38, 30, 9, stoneLight);
+      p.ellipse(32, 38.5, 26.5, 7, water);
+      p.ellipse(32, 40.5, 25, 4.5, waterShade);
+      // ripples
+      [[18, 37], [40, 39], [27, 41], [46, 36]].forEach(([x, y], i) => {
+        const dx = f === 0 ? 0 : (i % 2 ? 1 : -1);
+        p.rect(x + dx, y, x + dx + 3, y, waterLight);
+      });
+      // pedestal and upper bowl
+      p.rect(29, 21, 34, 38, stone); p.rect(33, 21, 34, 38, stoneShade);
+      p.ellipse(32, 21, 12, 4, stoneLight); p.ellipse(32, 21, 9, 2.5, water);
+      p.rect(31, 13, 32, 20, waterLight);
+      p.ellipse(31.5, 12, 2, 2, waterLight);
+      // falling water
+      const drops = f === 0 ? [[22, 24], [19, 28], [17, 32], [41, 24], [44, 28], [46, 32]] : [[21, 26], [18, 30], [16, 34], [42, 26], [45, 30], [47, 34]];
+      drops.forEach(([x, y]) => { p.set(x, y, waterLight); p.set(x, y + 1, water); });
+      p.outline(INK);
+      p.drawTo(ctx, f * w, 0);
+    }
+    return { canvas: c, frameWidth: w, frameHeight: h };
+  }
+
+  function tree(kind) {
+    const w = 44, h = 56;
+    const p = new Pix(w, h);
+    const T = kind === 'blossom'
+      ? { leaf: '#C99CBB', shade: '#A9779E', light: '#E6CBDC', dot: '#FFF6EA' }
+      : { leaf: '#86A06C', shade: '#6C8556', light: '#A3BB86', dot: '#B9CD9C' };
+    p.shadow(22, 52, 16, 3.5);
+    p.rect(20, 36, 23, 52, '#8A6046'); p.rect(23, 36, 23, 52, '#6E4A36');
+    p.set(19, 52, '#8A6046'); p.set(24, 52, '#6E4A36');
+    const blobs = [[22, 22, 15, 13], [12, 30, 9, 8], [32, 30, 9, 8], [22, 12, 11, 9]];
+    blobs.forEach(([x, y, rx, ry]) => p.ellipse(x, y, rx, ry, T.leaf));
+    blobs.forEach(([x, y, rx, ry]) => p.ellipse(x + 2, y + 3, rx - 3, ry - 3, (px, py) => (py > y + 2 ? T.shade : null)));
+    p.ellipse(16, 14, 6, 4, T.light);
+    const r = rng(kind === 'blossom' ? 7 : 3);
+    for (let i = 0; i < 26; i++) {
+      const x = Math.floor(6 + r() * 32), y = Math.floor(5 + r() * 30);
+      if (p.on(x, y)) p.set(x, y, T.dot);
+    }
+    p.outline(INK);
+    const c = canvas(w, h);
+    p.drawTo(c.getContext('2d'), 0, 0);
+    return { canvas: c, frameWidth: w, frameHeight: h };
+  }
+
+  function lamp() {
+    const w = 12, h = 38;
+    const p = new Pix(w, h);
+    p.shadow(6, 36, 5, 1.5);
+    p.rect(5, 12, 6, 35, '#4A3D47');
+    p.rect(3, 33, 8, 36, '#4A3D47');
+    p.rect(2, 4, 9, 11, '#F8DE95'); p.rect(3, 5, 4, 7, '#FFF4C9');
+    p.rect(2, 4, 9, 4, '#4A3D47'); p.rect(2, 11, 9, 11, '#4A3D47'); p.rect(5, 4, 6, 11, '#4A3D47');
+    p.rect(3, 2, 8, 3, '#4A3D47'); p.rect(5, 0, 6, 1, '#4A3D47');
+    p.outline(INK);
+    const c = canvas(w, h);
+    p.drawTo(c.getContext('2d'), 0, 0);
+    return { canvas: c, frameWidth: w, frameHeight: h };
+  }
+
+  function bellPost() {
+    const w = 22, h = 40;
+    const c = canvas(w * 2, h);
+    const ctx = c.getContext('2d');
+    for (let f = 0; f < 2; f++) {
+      const p = new Pix(w, h);
+      p.shadow(11, 38, 10, 2);
+      p.rect(3, 8, 4, 37, '#9C6B4A'); p.rect(17, 8, 18, 37, '#7E5238');
+      p.rect(1, 7, 20, 9, '#9C6B4A'); p.rect(1, 9, 20, 9, '#7E5238');
+      p.rows(1, 6, (y) => [11 - y * 1.8, 10 + y * 1.8], (x, y) => (y === 6 ? ROOF.plum.shade : ROOF.plum.roof));
+      const sway = f === 0 ? 0 : 2;
+      p.rect(10, 10, 11, 11, INK);
+      p.rows(12, 21, (y) => { const t = (y - 12) / 9; return [8.5 - t * 3 + sway, 12.5 + t * 3 + sway]; },
+        (x, y) => (y === 21 ? '#B98A42' : (x < 10 + sway ? '#E9C47A' : OCHRE)));
+      p.rect(10 + sway, 22, 11 + sway, 23, INK);
+      p.outline(INK);
+      p.drawTo(ctx, f * w, 0);
+    }
+    return { canvas: c, frameWidth: w, frameHeight: h };
+  }
+
+  // The mauve "!" that means "waiting on Amber".
+  function exclaim() {
+    const w = 16, h = 18;
+    const p = new Pix(w, h);
+    p.rect(1, 1, 14, 13, '#FFF6EA');
+    p.clear(1, 1); p.clear(14, 1); p.clear(1, 13); p.clear(14, 13);
+    p.rect(6, 14, 9, 14, '#FFF6EA'); p.rect(7, 15, 8, 15, '#FFF6EA');
+    p.outline(INK);
+    const bang = new Pix(w, h);
+    bang.rect(7, 3, 8, 8, MAUVE); bang.rect(7, 10, 8, 11, MAUVE);
+    p.stamp(bang, 0, 0);
+    p.rect(6, 3, 6, 8, PLUM); p.rect(9, 3, 9, 8, PLUM); p.rect(7, 2, 8, 2, PLUM); p.rect(7, 9, 8, 9, PLUM);
+    p.rect(6, 10, 6, 11, PLUM); p.rect(9, 10, 9, 11, PLUM); p.rect(7, 12, 8, 12, PLUM);
+    const c = canvas(w, h);
+    p.drawTo(c.getContext('2d'), 0, 0);
+    return { canvas: c, frameWidth: w, frameHeight: h };
+  }
+
+  // A small hanging lantern by each door: dark when empty, glowing when someone is inside working.
+  function lantern() {
+    const w = 8, h = 12;
+    const c = canvas(w * 2, h);
+    const ctx = c.getContext('2d');
+    [false, true].forEach((on, f) => {
+      const p = new Pix(w, h);
+      p.rect(3, 0, 4, 1, INK);
+      p.rect(1, 2, 6, 3, '#4A3D47');
+      p.rect(2, 4, 5, 9, on ? '#F8D774' : '#8C8291');
+      if (on) p.rect(3, 5, 3, 7, '#FFF4C9');
+      p.rect(1, 10, 6, 10, '#4A3D47');
+      p.outline(INK);
+      p.drawTo(ctx, f * w, 0);
+    });
+    return { canvas: c, frameWidth: w, frameHeight: h };
+  }
+
+  // =============================================================
+  // THE GROUND: grass, paths, the round stone square, flowers.
+  // Drawn at half size (640 x 590), shown at full size.
+  // =============================================================
+  function ground(S) {
+    const W = Math.round(S.world.width / 2), H = Math.round(S.world.height / 2);
+    const p = new Pix(W, H);
+    const r = rng(42);
+    const GRASS = '#A9BC88', GRASS_D = '#94A874', GRASS_L = '#BCCC9C';
+    p.rect(0, 0, W - 1, H - 1, GRASS);
+    for (let i = 0; i < 2600; i++) {
+      const x = Math.floor(r() * W), y = Math.floor(r() * H);
+      if (r() < 0.6) { p.set(x, y, GRASS_D); p.set(x - 1, y - 1, GRASS_D); p.set(x + 1, y - 1, GRASS_D); }
+      else p.set(x, y, GRASS_L);
+    }
+    // paths
+    const PATH = '#EADCC0', PATH_E = '#D3BF9C', PEBBLE = '#CDB894';
+    const stamp = (x, y, rad, c) => p.ellipse(x, y, rad, rad * 0.9, c);
+    const walk = (pts, fn) => {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
+        const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+        for (let k = 0; k <= n; k++) fn(x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n);
+      }
+    };
+    const paths = S.paths.map((pts) => pts.map(([x, y]) => [x / 2, y / 2]));
+    paths.forEach((pts) => walk(pts, (x, y) => stamp(x, y, 7.6, PATH_E)));
+    paths.forEach((pts) => walk(pts, (x, y) => stamp(x, y, 6.6, PATH)));
+    for (let i = 0; i < 900; i++) {
+      const x = Math.floor(r() * W), y = Math.floor(r() * H);
+      const i4 = (y * W + x) * 4;
+      if (p.d[i4] === rgba(PATH)[0] && p.d[i4 + 1] === rgba(PATH)[1]) p.set(x, y, PEBBLE);
+    }
+    // the round stone square
+    const cx = S.plaza.x / 2, cy = S.plaza.y / 2, R = S.plaza.radius / 2;
+    p.ellipse(cx, cy, R + 2, R + 2, '#C3AF8B');
+    p.ellipse(cx, cy, R, R, (x, y) => {
+      const row = Math.floor((y - cy + 200) / 5);
+      const off = (row % 2) * 4;
+      const col = Math.floor((x + off - cx + 200) / 8);
+      if ((y - cy + 200) % 5 === 0 || (x + off - cx + 200) % 8 === 0) return '#D6C5A6';
+      const n = (col * 31 + row * 17) % 13;
+      if (n === 0) return '#E8D9E0';
+      if (n === 5) return '#E5D7BD';
+      return '#EFE4CF';
+    });
+    // a ring of soft mauve stones around the fountain
+    p.ellipse(cx, cy + 20, 44, 26, (x, y) => {
+      const dx = (x + 0.5 - cx) / 44, dy = (y + 0.5 - cy - 20) / 26;
+      const d = dx * dx + dy * dy;
+      return d > 0.8 ? ((x + y) % 3 === 0 ? '#D9C3D1' : '#E6D3DF') : null;
+    });
+    // flower beds along the front of each building
+    S.buildings.forEach((b) => {
+      const y = Math.round(b.y / 2) + 3;
+      const x0 = Math.round((b.x - b.w / 2) / 2) + 4, x1 = Math.round((b.x + b.w / 2) / 2) - 4;
+      const doorL = Math.round(b.x / 2) - 9, doorR = Math.round(b.x / 2) + 9;
+      for (let x = x0; x <= x1; x++) {
+        if (x > doorL && x < doorR) continue;
+        p.set(x, y, '#7E9864'); p.set(x, y + 1, '#6C8556');
+        if (x % 3 === 0) p.set(x, y - 1, [MAUVE, '#FFF6EA', OCHRE, '#C99CBB'][(x / 3) % 4 | 0]);
+      }
+    });
+    // a few round bushes
+    [[40, 300], [600, 300], [250, 560], [390, 560], [140, 400], [500, 400]].forEach(([x, y]) => {
+      p.ellipse(x, y, 7, 5, '#86A06C'); p.ellipse(x + 1, y + 2, 5, 3, '#6C8556'); p.set(x - 2, y - 2, '#A3BB86'); p.set(x - 3, y - 1, '#A3BB86');
+    });
+    const c = canvas(W, H);
+    p.drawTo(c.getContext('2d'), 0, 0);
+    return { canvas: c };
+  }
+
+  window.Placeholders = {
+    characterSheet, building, fountain, tree, lamp, bellPost, exclaim, lantern, ground,
+    // exposed for the art guide pages
+    _Pix: Pix
+  };
+})();

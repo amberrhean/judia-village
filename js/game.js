@@ -1,0 +1,867 @@
+// =============================================================
+// THE JUDIA VILLAGE: THE GAME
+// Built on Phaser 3, a free game engine loaded from a public link.
+// Version 1 reads statuses from village.json only. It is not
+// connected to Claude or any API.
+// =============================================================
+
+(function () {
+  const S = window.VILLAGE_SETTINGS;
+  const P = window.Placeholders;
+  const UI = window.VillageUI;
+  const DPR = Math.min(window.devicePixelRatio || 1, 3);
+  const REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let TOUCH = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
+  // Where real art goes. Drop a file with the right name in /art and it
+  // replaces the placeholder drawing (see art/README.md for sizes).
+  const ART = {
+    character: (id) => 'art/characters/' + id + '.png',
+    building: (id) => 'art/buildings/' + id + '.png',
+    fountain: 'art/props/fountain.png',
+    ground: 'art/map/ground.png'
+  };
+  const CHARACTER_CELL = 72; // how tall one 128 x 128 cell of real character art shows, in village pixels
+  const TALK_RANGE = 84;
+  const CELL = 16;
+
+  // ---------- reading village.json ----------
+  function titleCase(id) {
+    return id.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+  function readStatus(raw) {
+    const s = String(raw || '').toLowerCase();
+    if (s.includes('wait')) return 'waiting';
+    if (s.includes('rest')) return 'resting';
+    if (s.includes('work')) return 'working';
+    return null;
+  }
+  function safeLink(url) {
+    try {
+      const u = new URL(String(url || ''), window.location.href);
+      return (u.protocol === 'https:' || u.protocol === 'http:') && url ? u.href : '';
+    } catch (e) { return ''; }
+  }
+  async function loadVillage() {
+    try {
+      const res = await fetch('village.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return { data: await res.json(), ok: true };
+    } catch (e) {
+      console.warn('Could not read village.json:', e);
+      return { data: { villagers: {} }, ok: false };
+    }
+  }
+
+  // ---------- small helpers ----------
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+  function dirFrom(dx, dy, fallback) {
+    if (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01) return fallback;
+    return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'up' : 'down');
+  }
+  const ROW = { down: 0, left: 1, right: 2, up: 3 };
+
+  // =============================================================
+  // A person walking around: Amber or a villager.
+  // =============================================================
+  class Person {
+    constructor(scene, look, x, y, tagStyle) {
+      this.scene = scene;
+      this.look = look;
+      this.x = x; this.y = y;
+      this.facing = 'down';
+      this.path = null;
+      this.sprite = scene.add.sprite(x, y, look.key, ROW.down * 3 + 1)
+        .setOrigin(0.5, look.originY).setScale(look.scale);
+      this.tag = scene.makeTag(tagStyle.text, tagStyle);
+      this.tag.setDepth(20000);
+      this.walking = false;
+    }
+    get height() { return this.sprite.displayHeight * this.look.originY; }
+    face(dir) {
+      this.facing = dir;
+      if (!this.walking) this.sprite.setFrame(ROW[dir] * 3 + 1);
+    }
+    walkAnim(dir) {
+      const key = this.look.key + '-walk-' + dir;
+      if (!this.walking || this.facing !== dir) {
+        this.facing = dir;
+        this.walking = true;
+        this.sprite.anims.play(key, true);
+      }
+    }
+    stopAnim() {
+      if (this.walking) {
+        this.walking = false;
+        this.sprite.anims.stop();
+        this.sprite.setFrame(ROW[this.facing] * 3 + 1);
+      }
+    }
+    // Follow this.path. Returns true when the end is reached.
+    followPath(dt, speed) {
+      if (!this.path || !this.path.length) return true;
+      let budget = speed * dt;
+      let dx = 0, dy = 0;
+      while (budget > 0 && this.path.length) {
+        const [tx, ty] = this.path[0];
+        const ex = tx - this.x, ey = ty - this.y;
+        const d = Math.hypot(ex, ey);
+        if (d <= budget) {
+          this.x = tx; this.y = ty; budget -= d; this.path.shift();
+          dx = ex; dy = ey;
+        } else {
+          this.x += (ex / d) * budget; this.y += (ey / d) * budget;
+          dx = ex; dy = ey; budget = 0;
+        }
+      }
+      this.walkAnim(dirFrom(dx, dy, this.facing));
+      if (!this.path.length) { this.path = null; this.stopAnim(); return true; }
+      return false;
+    }
+    sync() {
+      this.sprite.setPosition(this.x, this.y).setDepth(this.y);
+      this.tag.setPosition(Math.round(this.x), Math.round(this.y + 13));
+    }
+  }
+
+  // =============================================================
+  // A villager: acts out its status from village.json.
+  // =============================================================
+  class Villager extends Person {
+    constructor(scene, info, look, house, x, y) {
+      super(scene, look, x, y, { text: info.name, fill: 0xFBF5EA, stroke: 0x2B2129, color: '#2B2129' });
+      this.info = info;
+      this.house = house;
+      this.state = 'idle';
+      this.timer = 0;
+      this.inside = false;
+      this.strolled = true;
+      this.bang = scene.add.image(x, y, 'ph-exclaim').setOrigin(0.5, 1).setScale(1.5).setDepth(20001);
+      this.bang.setVisible(info.status === 'waiting');
+      this.bangBob = 0;
+    }
+    get status() { return this.info.status; }
+
+    goTo(x, y, then) {
+      const path = this.scene.findPath(this.x, this.y, x, y);
+      if (!path) { this.x = x; this.y = y; this.path = null; then && then(); return; }
+      this.path = path;
+      this.onArrive = then;
+      this.state = 'walking';
+    }
+
+    // Decide what to do next, based on status (or a meeting).
+    resume() {
+      this.timer = 0;
+      if (this.scene.meeting) {
+        if (this.inside) this.leaveHouse();
+        const [mx, my] = this.meetingSpot;
+        this.goTo(mx, my, () => { this.state = 'meeting'; this.face(dirFrom(S.fountain.x - mx, S.fountain.y - 20 - my, 'down')); });
+        return;
+      }
+      const s = this.status;
+      if (s === 'working') {
+        if (this.inside) return;
+        this.goTo(this.house.door.x, this.house.door.y, () => this.enterHouse());
+      } else if (s === 'waiting') {
+        if (this.inside) this.leaveHouse();
+        const [wx, wy] = this.house.doorstep;
+        this.goTo(wx, wy, () => { this.state = 'doorstep'; this.face('down'); this.timer = rand(2.5, 5); });
+      } else {
+        if (this.inside) this.leaveHouse();
+        let spot;
+        if (!this.strolled && Math.random() < 0.25) { spot = this.scene.randomPlazaSpot(); this.strolled = true; }
+        else { spot = this.scene.randomYardSpot(this.house); this.strolled = false; }
+        this.goTo(spot[0], spot[1], () => { this.state = 'pause'; this.timer = rand(2, 5.5); this.face(Math.random() < 0.6 ? 'down' : ['left', 'right'][Math.random() < 0.5 ? 0 : 1]); });
+      }
+    }
+
+    enterHouse() {
+      this.state = 'entering';
+      this.face('up');
+      const scene = this.scene;
+      scene.tweens.add({
+        targets: this.sprite, alpha: 0, y: this.y - 8, duration: REDUCED ? 1 : 380,
+        onComplete: () => {
+          this.inside = true;
+          this.state = 'inside';
+          this.sprite.setVisible(false); this.tag.setVisible(false);
+          this.house.setWorker(this);
+        }
+      });
+    }
+    leaveHouse() {
+      if (!this.inside) return;
+      this.inside = false;
+      this.house.setWorker(null);
+      this.x = this.house.door.x; this.y = this.house.door.y;
+      this.sprite.setVisible(true).setAlpha(0);
+      this.tag.setVisible(true);
+      this.scene.tweens.add({ targets: this.sprite, alpha: 1, duration: REDUCED ? 1 : 300 });
+      this.face('down');
+    }
+
+    talkTo(player) {
+      if (this.inside) return;
+      this.path = null; this.stopAnim();
+      this.state = 'talking';
+      this.face(dirFrom(player.x - this.x, player.y - this.y, 'down'));
+    }
+    stopTalking() {
+      if (this.state === 'talking') { this.state = 'pause'; this.timer = 0.8; }
+    }
+
+    update(dt) {
+      if (this.state === 'walking') {
+        if (this.followPath(dt, S.villagerSpeed)) {
+          this.state = 'arrived';
+          const cb = this.onArrive; this.onArrive = null;
+          cb ? cb() : this.resume();
+        }
+      } else if (this.state === 'pause') {
+        this.timer -= dt;
+        if (this.timer <= 0) this.resume();
+      } else if (this.state === 'doorstep') {
+        this.timer -= dt;
+        if (this.timer <= 0) {
+          this.face(['down', 'left', 'right', 'down'][Math.floor(Math.random() * 4)]);
+          this.timer = rand(2.5, 5);
+        }
+      }
+      if (this.state !== 'entering') this.sync();
+      else { this.tag.setPosition(Math.round(this.x), Math.round(this.y + 13)); this.sprite.setDepth(this.y); }
+      // the mauve "!"
+      const waiting = this.status === 'waiting' && !this.inside;
+      this.bang.setVisible(waiting);
+      if (waiting) {
+        this.bangBob += dt;
+        const bob = REDUCED ? 0 : Math.round(Math.sin(this.bangBob * 4) * 2);
+        this.bang.setPosition(Math.round(this.x), Math.round(this.y - this.height - 2 + bob));
+      }
+    }
+  }
+
+  // =============================================================
+  // The scene: everything in the village.
+  // =============================================================
+  class VillageScene extends Phaser.Scene {
+    constructor() { super('village'); }
+
+    init(data) {
+      this.village = data.village;
+      this.villageOk = data.ok;
+    }
+
+    preload() {
+      this.missing = new Set();
+      this.load.on('loaderror', (file) => this.missing.add(file.key));
+      [...S.villagers, S.player].forEach((v) => this.load.image('art-char-' + v.id, ART.character(v.id)));
+      S.buildings.forEach((b) => this.load.image('art-bld-' + b.id, ART.building(b.id)));
+      this.load.image('art-fountain', ART.fountain);
+      this.load.image('art-ground', ART.ground);
+    }
+
+    has(key) { return this.textures.exists(key) && !this.missing.has(key); }
+
+    // Register a drawn canvas as a sprite sheet.
+    addSheet(key, canvas, fw, fh, cols, rows, pixel) {
+      if (this.textures.exists(key)) this.textures.remove(key);
+      const tex = this.textures.addCanvas(key, canvas);
+      let i = 0;
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) tex.add(i++, 0, c * fw, r * fh, fw, fh);
+      if (pixel) tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      return tex;
+    }
+
+    // Set up how a person looks: real art if it exists, else the placeholder.
+    personLook(id, look) {
+      const artKey = 'art-char-' + id;
+      let info;
+      if (this.has(artKey)) {
+        const tex = this.textures.get(artKey);
+        const img = tex.getSourceImage();
+        const fw = Math.floor(img.width / 3), fh = Math.floor(img.height / 4);
+        for (let i = 0; i < 12; i++) tex.add(i, 0, (i % 3) * fw, Math.floor(i / 3) * fh, fw, fh);
+        info = { key: artKey, scale: CHARACTER_CELL / fh, originY: 15 / 16, pixel: false };
+      } else {
+        const sheet = P.characterSheet(look);
+        const key = 'ph-char-' + id;
+        this.addSheet(key, sheet.canvas, sheet.frameWidth, sheet.frameHeight, 3, 4, true);
+        info = { key, scale: 2, originY: sheet.feet, pixel: true };
+      }
+      ['down', 'left', 'right', 'up'].forEach((dir) => {
+        const r = ROW[dir] * 3;
+        this.anims.create({
+          key: info.key + '-walk-' + dir,
+          frames: [r, r + 1, r + 2, r + 1].map((f) => ({ key: info.key, frame: f })),
+          frameRate: 8, repeat: -1
+        });
+      });
+      return info;
+    }
+
+    portraitOf(look) {
+      const tex = this.textures.get(look.key);
+      const f = tex.get(1);
+      const cx = Math.round(f.cutWidth * 0.14), cw = Math.round(f.cutWidth * 0.72);
+      return { image: tex.getSourceImage(), x: f.cutX + cx, y: f.cutY, w: cw, h: Math.round(f.cutHeight * 0.64), pixel: look.pixel };
+    }
+
+    create() {
+      const W = S.world.width, H = S.world.height;
+      this.meeting = false;
+
+      // ----- shared placeholder textures -----
+      const ex = P.exclaim(); this.addSheet('ph-exclaim', ex.canvas, ex.frameWidth, ex.frameHeight, 1, 1, true);
+      const ln = P.lantern(); this.addSheet('ph-lantern', ln.canvas, ln.frameWidth, ln.frameHeight, 2, 1, true);
+      const lp = P.lamp(); this.addSheet('ph-lamp', lp.canvas, lp.frameWidth, lp.frameHeight, 1, 1, true);
+      const bp = P.bellPost(); this.addSheet('ph-bell', bp.canvas, bp.frameWidth, bp.frameHeight, 2, 1, true);
+      ['green', 'blossom'].forEach((k) => { const t = P.tree(k); this.addSheet('ph-tree-' + k, t.canvas, t.frameWidth, t.frameHeight, 1, 1, true); });
+      this.makeGlowTexture();
+      UI.legendArt('lantern', ln.canvas, { x: ln.frameWidth, w: ln.frameWidth, h: ln.frameHeight });
+      UI.legendArt('exclaim', ex.canvas);
+
+      // ----- ground -----
+      if (this.has('art-ground')) {
+        this.add.image(0, 0, 'art-ground').setOrigin(0).setDisplaySize(W, H).setDepth(-10000);
+      } else {
+        const g = P.ground(S);
+        this.addSheet('ph-ground', g.canvas, g.canvas.width, g.canvas.height, 1, 1, true);
+        this.add.image(0, 0, 'ph-ground', 0).setOrigin(0).setScale(W / g.canvas.width).setDepth(-10000);
+      }
+
+      // ----- fountain -----
+      const F = S.fountain;
+      if (this.has('art-fountain')) {
+        const img = this.textures.get('art-fountain').getSourceImage();
+        this.add.image(F.x, F.y, 'art-fountain').setOrigin(0.5, 1).setScale(128 / img.width).setDepth(F.y);
+      } else {
+        const f = P.fountain();
+        this.addSheet('ph-fountain', f.canvas, f.frameWidth, f.frameHeight, 2, 1, true);
+        this.anims.create({ key: 'fountain-flow', frames: [{ key: 'ph-fountain', frame: 0 }, { key: 'ph-fountain', frame: 1 }], frameRate: 3, repeat: -1 });
+        const fs = this.add.sprite(F.x, F.y, 'ph-fountain', 0).setOrigin(0.5, 1).setScale(2).setDepth(F.y);
+        if (!REDUCED) fs.play('fountain-flow');
+      }
+
+      // ----- blockers (things you can't walk through) -----
+      this.blockers = [];
+      this.blockers.push({ type: 'ellipse', x: F.x, y: F.y - 26, rx: 64, ry: 24 });
+
+      // ----- buildings -----
+      this.houses = {};
+      S.buildings.forEach((b) => this.makeHouse(b));
+
+      // ----- trees, lamps, bell -----
+      S.trees.forEach((t) => {
+        this.add.image(t.x, t.y, 'ph-tree-' + t.kind).setOrigin(0.5, 1).setScale(2).setDepth(t.y);
+        this.blockers.push({ type: 'rect', x0: t.x - 14, y0: t.y - 14, x1: t.x + 14, y1: t.y + 2 });
+      });
+      S.lamps.forEach((l) => {
+        this.add.image(l.x, l.y, 'ph-lamp').setOrigin(0.5, 1).setScale(2).setDepth(l.y);
+        this.blockers.push({ type: 'rect', x0: l.x - 8, y0: l.y - 8, x1: l.x + 8, y1: l.y + 2 });
+      });
+      const B = S.bell;
+      this.bell = this.add.sprite(B.x, B.y, 'ph-bell', 0).setOrigin(0.5, 1).setScale(2).setDepth(B.y);
+      this.blockers.push({ type: 'rect', x0: B.x - 22, y0: B.y - 10, x1: B.x + 22, y1: B.y + 2 });
+
+      this.buildGrid();
+
+      // ----- people -----
+      const data = this.village.villagers || {};
+      const updated = this.village.updated || '';
+      UI.setUpdated(updated);
+      this.villagers = [];
+      const slots = this.meetingSlots();
+      S.villagers.forEach((v, i) => {
+        const raw = data[v.id] || {};
+        const status = readStatus(raw.status);
+        const house = this.houses[v.house];
+        const info = {
+          id: v.id,
+          name: raw.name || titleCase(v.id),
+          about: raw.about || '',
+          status: status || 'resting',
+          statusNote: raw.status && !status ? 'status "' + raw.status + '" not recognized' : '',
+          doing: raw.doing || (this.villageOk ? '' : 'village.json did not load, so there is no status yet.'),
+          link: safeLink(raw.link),
+          houseName: house.name,
+          updated
+        };
+        const look = this.personLook(v.id, v.look);
+        const [sx, sy] = this.randomPlazaSpot(true);
+        const villager = new Villager(this, info, look, house, sx, sy);
+        villager.meetingSpot = slots[i];
+        villager.info.portrait = this.portraitOf(look);
+        this.villagers.push(villager);
+      });
+      const playerLook = this.personLook(S.player.id, S.player.look);
+      this.player = new Person(this, playerLook, S.playerStart.x, S.playerStart.y,
+        { text: 'Amber', fill: 0xA9779E, stroke: 0x2B2129, color: '#2B2129' });
+      this.player.sync();
+
+      // start everyone off
+      this.villagers.forEach((v, i) => { v.sync(); v.state = 'pause'; v.timer = 0.3 + i * 0.25; });
+      UI.setWaiting(this.villagers.filter((v) => v.status === 'waiting').length);
+
+      if (!this.villageOk) {
+        UI.toast('Couldn’t read village.json, so everyone is shown as resting. Open the village from its web link rather than from the file on your computer.', 7000);
+      }
+
+      this.setupInput();
+      this.setupCamera();
+      this.game.events.on('postrender', this.syncScreen, this);
+    }
+
+    makeGlowTexture() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, 'rgba(255,205,110,0.5)');
+      g.addColorStop(0.4, 'rgba(255,190,90,0.18)');
+      g.addColorStop(1, 'rgba(255,190,90,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+      if (this.textures.exists('glow')) this.textures.remove('glow');
+      this.textures.addCanvas('glow', c);
+    }
+
+    makeHouse(b) {
+      const artKey = 'art-bld-' + b.id;
+      const ph = P.building(b.id);
+      const sx = b.w / ph.frameWidth; // village pixels per drawing pixel
+      const left = b.x - b.w / 2, top = b.y - b.h;
+      let sprite, lit = false, art = false;
+      if (this.has(artKey)) {
+        const img = this.textures.get(artKey).getSourceImage();
+        sprite = this.add.image(b.x, b.y, artKey).setOrigin(0.5, 1).setScale(b.w / img.width);
+        art = true;
+      } else {
+        this.addSheet('ph-bld-' + b.id, ph.canvas, ph.frameWidth, ph.frameHeight, 2, 1, true);
+        sprite = this.add.sprite(b.x, b.y, 'ph-bld-' + b.id, 0).setOrigin(0.5, 1).setScale(sx);
+        lit = true;
+      }
+      sprite.setDepth(b.y);
+      // Real art puts the front door at the bottom middle; the lantern hangs just right of it.
+      const lx = art ? b.x + 30 : left + ph.lantern.x * sx;
+      const ly = art ? b.y - 54 : top + ph.lantern.y * sx;
+      const glow = this.add.image(lx, ly + 12, 'glow').setBlendMode(Phaser.BlendModes.ADD).setScale(0.9).setDepth(b.y + 0.6).setVisible(false);
+      const lantern = this.add.sprite(lx, ly, 'ph-lantern', 0).setOrigin(0.5, 0).setScale(2).setDepth(b.y + 0.5);
+      if (!REDUCED) this.tweens.add({ targets: glow, alpha: { from: 0.6, to: 1 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+
+      const doorX = art ? b.x : left + ph.door.x * sx;
+      const yardLeft = b.yard === 'left';
+      const house = {
+        id: b.id, name: b.name, b, sprite,
+        door: { x: doorX, y: b.y + 14 },
+        doorstep: [doorX + (yardLeft ? -30 : 30), b.y + 24],
+        yard: yardLeft
+          ? { x0: left + 14, x1: doorX - 36, y0: b.y + 32, y1: b.y + 84 }
+          : { x0: doorX + 36, x1: left + b.w - 14, y0: b.y + 32, y1: b.y + 84 },
+        worker: null,
+        setWorker: (v) => {
+          house.worker = v;
+          lantern.setFrame(v ? 1 : 0);
+          glow.setVisible(!!v);
+          if (lit) sprite.setFrame(v ? 1 : 0);
+        }
+      };
+      this.houses[b.id] = house;
+      this.blockers.push({ type: 'rect', x0: left + 6, x1: left + b.w - 6, y0: b.y - b.h * 0.6, y1: b.y - 3 });
+      if (S.showBuildingNames) {
+        const tag = this.makeTag(b.name, { fill: 0xFBF5EA, stroke: 0x2B2129, color: '#2B2129', serif: true });
+        tag.setPosition(b.x, top + 4).setDepth(19000);
+        house.label = tag;
+      }
+    }
+
+    // A rounded name plate that stays the same size on screen.
+    makeTag(text, o) {
+      const t = this.add.text(0, 0, text, {
+        fontFamily: o.serif ? '"Playfair Display", Georgia, serif' : 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif',
+        fontSize: o.serif ? '14px' : '12px',
+        fontStyle: o.serif ? '700' : '600',
+        color: o.color,
+        resolution: DPR
+      }).setOrigin(0.5, 0.5);
+      const w = Math.ceil(t.width) + (o.serif ? 18 : 14), h = Math.ceil(t.height) + (o.serif ? 6 : 4);
+      const g = this.add.graphics();
+      g.fillStyle(o.stroke, 1).fillRoundedRect(-w / 2 - 1.5, -h / 2 - 1.5, w + 3, h + 3, (h + 3) / 2);
+      g.fillStyle(o.fill, 1).fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+      const c = this.add.container(0, 0, [g, t]);
+      c.setSize(w, h);
+      c.tagHeight = h;
+      (this.tags || (this.tags = [])).push(c);
+      if (o.serif) c.setData('anchorBottom', true);
+      return c;
+    }
+
+    // ---------- walking rules ----------
+    isBlocked(x, y) {
+      const W = S.world.width, H = S.world.height;
+      if (x < 14 || x > W - 14 || y < 24 || y > H - 10) return true;
+      for (const b of this.blockers) {
+        if (b.type === 'rect') { if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1) return true; }
+        else { const dx = (x - b.x) / b.rx, dy = (y - b.y) / b.ry; if (dx * dx + dy * dy <= 1) return true; }
+      }
+      return false;
+    }
+    canStand(x, y) {
+      return !this.isBlocked(x, y) && !this.isBlocked(x - 9, y) && !this.isBlocked(x + 9, y) && !this.isBlocked(x, y - 5);
+    }
+    buildGrid() {
+      this.cols = Math.ceil(S.world.width / CELL);
+      this.rows = Math.ceil(S.world.height / CELL);
+      this.walk = new Uint8Array(this.cols * this.rows);
+      for (let r = 0; r < this.rows; r++) {
+        for (let c = 0; c < this.cols; c++) {
+          const x = c * CELL + CELL / 2, y = r * CELL + CELL / 2;
+          this.walk[r * this.cols + c] = this.canStand(x, y) ? 1 : 0;
+        }
+      }
+    }
+    nearestOpenCell(c, r) {
+      c = clamp(c, 0, this.cols - 1); r = clamp(r, 0, this.rows - 1);
+      if (this.walk[r * this.cols + c]) return [c, r];
+      for (let rad = 1; rad < 20; rad++) {
+        let best = null, bd = Infinity;
+        for (let dr = -rad; dr <= rad; dr++) {
+          for (let dc = -rad; dc <= rad; dc++) {
+            if (Math.max(Math.abs(dr), Math.abs(dc)) !== rad) continue;
+            const cc = c + dc, rr = r + dr;
+            if (cc < 0 || rr < 0 || cc >= this.cols || rr >= this.rows || !this.walk[rr * this.cols + cc]) continue;
+            const d = dc * dc + dr * dr;
+            if (d < bd) { bd = d; best = [cc, rr]; }
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    }
+    lineClear(x0, y0, x1, y1) {
+      const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 6);
+      for (let i = 1; i <= n; i++) {
+        const t = i / n;
+        if (!this.canStand(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t)) return false;
+      }
+      return true;
+    }
+    // Find a walking route around buildings (A* search on a grid).
+    findPath(sx, sy, tx, ty) {
+      const cols = this.cols;
+      const start = this.nearestOpenCell(Math.floor(sx / CELL), Math.floor(sy / CELL));
+      const goal = this.nearestOpenCell(Math.floor(tx / CELL), Math.floor(ty / CELL));
+      if (!start || !goal) return null;
+      const exactEnd = this.canStand(tx, ty);
+      const endPoint = exactEnd ? [tx, ty] : [goal[0] * CELL + CELL / 2, goal[1] * CELL + CELL / 2];
+      if (this.canStand(sx, sy) && this.lineClear(sx, sy, endPoint[0], endPoint[1])) return [endPoint];
+      const N = cols * this.rows;
+      const g = new Float32Array(N).fill(Infinity);
+      const from = new Int32Array(N).fill(-1);
+      const closed = new Uint8Array(N);
+      const si = start[1] * cols + start[0], gi = goal[1] * cols + goal[0];
+      const h = (i) => { const dc = Math.abs((i % cols) - goal[0]), dr = Math.abs(Math.floor(i / cols) - goal[1]); return Math.max(dc, dr) + 0.414 * Math.min(dc, dr); };
+      const heap = [];
+      const push = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+      const pop = () => { const top = heap[0]; const last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+      g[si] = 0; push(si, h(si));
+      const dirs = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
+      let found = false;
+      while (heap.length) {
+        const [, i] = pop();
+        if (closed[i]) continue;
+        if (i === gi) { found = true; break; }
+        closed[i] = 1;
+        const c = i % cols, r = Math.floor(i / cols);
+        for (const [dc, dr, cost] of dirs) {
+          const nc = c + dc, nr = r + dr;
+          if (nc < 0 || nr < 0 || nc >= cols || nr >= this.rows) continue;
+          const ni = nr * cols + nc;
+          if (!this.walk[ni] || closed[ni]) continue;
+          if (dc && dr && (!this.walk[r * cols + nc] || !this.walk[nr * cols + c])) continue;
+          const ng = g[i] + cost;
+          if (ng < g[ni]) { g[ni] = ng; from[ni] = i; push(ni, ng + h(ni)); }
+        }
+      }
+      if (!found) return null;
+      const cells = [];
+      for (let i = gi; i !== -1; i = from[i]) cells.push([(i % cols) * CELL + CELL / 2, Math.floor(i / cols) * CELL + CELL / 2]);
+      cells.reverse();
+      cells[cells.length - 1] = endPoint;
+      // smooth the route: skip corners when there's a clear straight line
+      const out = [];
+      let cx = sx, cy = sy, k = 0;
+      while (k < cells.length) {
+        let far = k;
+        for (let j = cells.length - 1; j > k; j--) {
+          if (this.lineClear(cx, cy, cells[j][0], cells[j][1])) { far = j; break; }
+        }
+        out.push(cells[far]);
+        [cx, cy] = cells[far];
+        k = far + 1;
+      }
+      return out;
+    }
+
+    randomYardSpot(house) {
+      const y = house.yard;
+      for (let i = 0; i < 16; i++) {
+        const x = rand(y.x0, y.x1), yy = rand(y.y0, y.y1);
+        if (this.canStand(x, yy)) return [x, yy];
+      }
+      return [house.doorstep[0], house.doorstep[1]];
+    }
+    randomPlazaSpot(edge) {
+      const p = S.plaza;
+      for (let i = 0; i < 30; i++) {
+        const a = rand(0, Math.PI * 2), r = edge ? rand(100, 135) : rand(80, 130);
+        const x = p.x + Math.cos(a) * r, y = p.y + 20 + Math.sin(a) * r * 0.8;
+        if (this.canStand(x, y)) return [x, y];
+      }
+      return [p.x, p.y + 140];
+    }
+    meetingSlots() {
+      const cx = S.fountain.x, cy = S.fountain.y - 22;
+      const slots = [];
+      for (let k = 0; k < 9; k++) {
+        const deg = 270 + k * 40;
+        if (deg % 360 === 110) continue; // Amber's spot, left open
+        const a = deg * Math.PI / 180;
+        slots.push([Math.round(cx + Math.cos(a) * 150), Math.round(cy + Math.sin(a) * 100)]);
+      }
+      return slots;
+    }
+
+    // ---------- talking ----------
+    targetAt(px, py) {
+      let best = null, bd = TALK_RANGE;
+      this.villagers.forEach((v) => {
+        const d = v.inside ? Math.hypot(v.house.door.x - px, v.house.door.y - py) : Math.hypot(v.x - px, v.y - py);
+        if (d < bd) { bd = d; best = v; }
+      });
+      return best;
+    }
+    nearBell(px, py) { return Math.hypot(S.bell.x - px, S.bell.y + 10 - py) < 70; }
+
+    openCard(v, near) {
+      if (this.cardTarget && this.cardTarget !== v) this.cardTarget.stopTalking();
+      this.cardTarget = v;
+      this.cardNear = !!near;
+      v.talkTo(this.player);
+      UI.showCard(v.info);
+      this.syncScreen();
+    }
+    closeCard() {
+      if (this.cardTarget) this.cardTarget.stopTalking();
+      this.cardTarget = null;
+      UI.hideCard();
+    }
+
+    toggleMeeting() {
+      this.meeting = !this.meeting;
+      UI.setMeeting(this.meeting);
+      if (!REDUCED) {
+        this.bell.setFrame(1);
+        this.time.delayedCall(180, () => this.bell.setFrame(0));
+        this.time.delayedCall(360, () => this.bell.setFrame(1));
+        this.time.delayedCall(540, () => this.bell.setFrame(0));
+      }
+      this.villagers.forEach((v) => { if (v.state === 'talking') v.state = 'idle'; v.resume(); });
+      UI.toast(this.meeting ? 'Ding! Everyone is heading to the fountain.' : 'Meeting over. Back to it, everyone.', 2600);
+    }
+
+    // ---------- controls ----------
+    setupInput() {
+      const kb = this.input.keyboard;
+      this.keys = kb.createCursorKeys();
+      this.wasd = kb.addKeys('W,A,S,D');
+      kb.on('keydown-T', () => {
+        if (UI.aboutOpen()) return;
+        TOUCH = false;
+        if (UI.cardOpen()) { this.closeCard(); return; }
+        const v = this.targetAt(this.player.x, this.player.y);
+        if (v) this.openCard(v, true);
+        else if (this.nearBell(this.player.x, this.player.y)) this.toggleMeeting();
+        else UI.toast('Walk up close to a villager, then press T.', 2200);
+      });
+      kb.on('keydown-ESC', () => { if (UI.cardOpen()) this.closeCard(); });
+
+      this.input.on('pointerdown', (pointer) => {
+        if (UI.aboutOpen()) return;
+        if (pointer.wasTouch) TOUCH = true;
+        const pt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        const wx = pt.x, wy = pt.y;
+        // a villager?
+        let hit = null, hitDepth = -Infinity;
+        this.villagers.forEach((v) => {
+          if (v.inside) return;
+          const top = v.y - v.height - 4;
+          if (wx > v.x - 26 && wx < v.x + 26 && wy > top && wy < v.y + 22 && v.y > hitDepth) { hit = v; hitDepth = v.y; }
+        });
+        if (hit) { this.openCard(hit, false); return; }
+        // the bell?
+        if (wx > S.bell.x - 26 && wx < S.bell.x + 26 && wy > S.bell.y - 82 && wy < S.bell.y + 6) { this.toggleMeeting(); return; }
+        // a building?
+        const house = Object.values(this.houses).find((h) => {
+          const b = h.b;
+          return wx > b.x - b.w / 2 + 6 && wx < b.x + b.w / 2 - 6 && wy > b.y - b.h + 10 && wy < b.y;
+        });
+        if (house && house.worker) { this.openCard(house.worker, false); return; }
+        this.closeCard();
+        const tx = house ? house.door.x : wx, ty = house ? house.door.y + 10 : wy;
+        const path = this.findPath(this.player.x, this.player.y, tx, ty);
+        if (path) { this.player.path = path; this.tapMarker(path[path.length - 1][0], path[path.length - 1][1]); }
+      });
+    }
+
+    tapMarker(x, y) {
+      const g = this.add.graphics().setDepth(y - 1);
+      g.lineStyle(2, 0x6F4A68, 1).strokeEllipse(0, 0, 26, 12);
+      g.setPosition(x, y);
+      this.tweens.add({ targets: g, alpha: 0, scale: 1.5, duration: REDUCED ? 1 : 520, onComplete: () => g.destroy() });
+    }
+
+    // ---------- camera ----------
+    setupCamera() {
+      const cam = this.cameras.main;
+      cam.setBounds(0, 0, S.world.width, S.world.height);
+      cam.setRoundPixels(true);
+      this.layout();
+      cam.startFollow(this.player.sprite, true, REDUCED ? 1 : 0.14, REDUCED ? 1 : 0.14, 0, 20);
+    }
+    layout() {
+      const w = window.innerWidth, h = window.innerHeight;
+      let z = clamp(Math.min(w / 640, h / 540), 0.8, 1.3);
+      z = Math.max(z, w / S.world.width, h / S.world.height);
+      this.baseZoom = z;
+      const cam = this.cameras.main;
+      cam.setSize(this.scale.width, this.scale.height);
+      cam.setZoom(DPR * z);
+      (this.tags || []).forEach((t) => t.setScale(1 / z));
+    }
+
+    // Convert a village position to a screen position (in CSS pixels).
+    toScreen(x, y) {
+      const v = this.cameras.main.worldView;
+      return { x: (x - v.x) * this.baseZoom, y: (y - v.y) * this.baseZoom };
+    }
+
+    syncScreen() {
+      if (!this.player) return;
+      // talk card follows whoever it belongs to
+      const v = this.cardTarget;
+      if (v && UI.cardOpen()) {
+        let ax, ay, by;
+        if (v.inside) { ax = v.house.door.x; ay = v.house.b.y - v.house.b.h * 0.55; by = v.house.b.y + 8; }
+        else { ax = v.x; ay = v.y - v.height - (v.status === 'waiting' ? 30 : 4); by = v.y + 30; }
+        const s = this.toScreen(ax, ay), sb = this.toScreen(ax, by);
+        UI.placeCard(s.x, s.y, sb.y);
+      }
+      const bs = this.toScreen(S.bell.x, S.bell.y - 84);
+      UI.placeMeetingButton(bs.x, bs.y, true);
+    }
+
+    update(time, deltaMs) {
+      const dt = Math.min(deltaMs / 1000, 0.05);
+      const p = this.player;
+      const k = this.keys, a = this.wasd;
+      let mx = 0, my = 0;
+      if (!UI.aboutOpen()) {
+        if (k.left.isDown || a.A.isDown) mx -= 1;
+        if (k.right.isDown || a.D.isDown) mx += 1;
+        if (k.up.isDown || a.W.isDown) my -= 1;
+        if (k.down.isDown || a.S.isDown) my += 1;
+      }
+      if (mx || my) {
+        TOUCH = false;
+        p.path = null;
+        const len = Math.hypot(mx, my);
+        const step = S.playerSpeed * dt;
+        const nx = p.x + (mx / len) * step, ny = p.y + (my / len) * step;
+        if (this.canStand(nx, p.y)) p.x = nx;
+        if (this.canStand(p.x, ny)) p.y = ny;
+        p.walkAnim(dirFrom(mx, my, p.facing));
+      } else if (p.path) {
+        p.followPath(dt, S.playerSpeed);
+      } else {
+        p.stopAnim();
+      }
+      p.sync();
+
+      this.villagers.forEach((v) => v.update(dt));
+
+      // close a card when you walk away from the villager you were talking to
+      if (this.cardTarget && this.cardNear) {
+        const t = this.cardTarget;
+        const d = t.inside ? Math.hypot(t.house.door.x - p.x, t.house.door.y - p.y) : Math.hypot(t.x - p.x, t.y - p.y);
+        if (d > TALK_RANGE * 2.2) this.closeCard();
+      }
+
+      // the hint at the bottom of the screen
+      if (TOUCH) UI.setHint('Tap the ground to walk. Tap a villager to talk.');
+      else {
+        const v = this.targetAt(p.x, p.y);
+        if (UI.cardOpen()) UI.setHint('Press T or Esc to close the card.');
+        else if (v) UI.setHint(v.inside ? 'Press T to check on ' + v.info.name + ', working inside.' : 'Press T to talk to ' + v.info.name + '.');
+        else if (this.nearBell(p.x, p.y)) UI.setHint(this.meeting ? 'Press T to ring the bell and end the meeting.' : 'Press T to ring the bell and call a meeting.');
+        else UI.setHint('Walk with the arrow keys or WASD. Press T near a villager to talk.');
+      }
+    }
+  }
+
+  // =============================================================
+  // Start up
+  // =============================================================
+  async function boot() {
+    let game = null;
+    UI.init({
+      onCardClose: () => game && game.scene.getScene('village').closeCard(),
+      onMeeting: () => game && game.scene.getScene('village').toggleMeeting(),
+      onWaiting: () => {
+        const scene = game && game.scene.getScene('village');
+        if (!scene) return;
+        const waiting = scene.villagers.filter((v) => v.status === 'waiting');
+        if (!waiting.length) return;
+        scene.waitIndex = ((scene.waitIndex == null ? -1 : scene.waitIndex) + 1) % waiting.length;
+        scene.openCard(waiting[scene.waitIndex], false);
+      },
+      onAboutClose: () => {}
+    });
+    const fonts = Promise.all([
+      document.fonts ? document.fonts.load('600 12px Inter') : null,
+      document.fonts ? document.fonts.load('700 14px "Playfair Display"') : null
+    ]).catch(() => null);
+    const [village] = await Promise.all([loadVillage(), Promise.race([fonts, new Promise((r) => setTimeout(r, 2500))])]);
+
+    const el = document.getElementById('game');
+    const size = () => [Math.max(1, Math.round(el.clientWidth * DPR)), Math.max(1, Math.round(el.clientHeight * DPR))];
+    const [w, h] = size();
+    game = new Phaser.Game({
+      type: Phaser.AUTO,
+      parent: el,
+      width: w, height: h,
+      backgroundColor: '#A9BC88',
+      scale: { mode: Phaser.Scale.NONE, zoom: 1 / DPR },
+      render: { antialias: true, roundPixels: true },
+      banner: false
+    });
+    window.judiaVillage = game;
+    game.scene.add('village', VillageScene, true, { village: village.data, ok: village.ok });
+
+    let pending = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(pending);
+      pending = setTimeout(() => {
+        const [nw, nh] = size();
+        game.scale.resize(nw, nh);
+        game.scale.setZoom(1 / DPR);
+        const scene = game.scene.getScene('village');
+        if (scene && scene.cameras) scene.layout();
+      }, 60);
+    });
+
+    if (UI.firstVisit()) UI.showAbout();
+  }
+
+  boot();
+})();

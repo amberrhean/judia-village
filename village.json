@@ -1,0 +1,62 @@
+{
+  "_how_to_edit": "Change the words between quotes, then save. status must be one of: working, resting, waiting. working = goes inside its house. resting = lingers in its yard. waiting = waiting on Amber, shows a mauve ! over its head. link = the web address the card opens. Version 1 is not connected to Claude or any API: this file is the only source of statuses.",
+  "updated": "Oct 28, 2026",
+  "villagers": {
+    "chief-of-staff": {
+      "name": "Chief of Staff",
+      "about": "The coordinator",
+      "status": "working",
+      "doing": "Lining up this week's priorities for the whole village",
+      "link": "https://claude.ai/"
+    },
+    "product-designer": {
+      "name": "Product Designer",
+      "about": "Printify builds and publishing",
+      "status": "waiting",
+      "doing": "Mug mockups are built in Printify and need your OK to publish",
+      "link": "https://claude.ai/"
+    },
+    "creative-director": {
+      "name": "Creative Director",
+      "about": "Photos, banners and social",
+      "status": "working",
+      "doing": "Shooting banner photos for the fall drop",
+      "link": "https://claude.ai/"
+    },
+    "records-keeper": {
+      "name": "Records Keeper",
+      "about": "Dashboard, prices and profit tracker",
+      "status": "resting",
+      "doing": "Profit tracker is up to date through Monday",
+      "link": "https://claude.ai/"
+    },
+    "researcher": {
+      "name": "Researcher",
+      "about": "Trends, prices and trademarks",
+      "status": "working",
+      "doing": "Checking trademarks on three new phrase ideas",
+      "link": "https://claude.ai/"
+    },
+    "designer-assistant": {
+      "name": "Designer Assistant",
+      "about": "Concept previews and the Idea Board",
+      "status": "waiting",
+      "doing": "Four concept previews on the Idea Board need your picks",
+      "link": "https://claude.ai/"
+    },
+    "web-designer": {
+      "name": "Web Designer",
+      "about": "The Shopify site",
+      "status": "resting",
+      "doing": "Homepage refresh is live. Collection pages are next",
+      "link": "https://claude.ai/"
+    },
+    "operations-manager": {
+      "name": "Operations Manager",
+      "about": "LLC and licenses",
+      "status": "working",
+      "doing": "Gathering paperwork for the business license renewal",
+      "link": "https://claude.ai/"
+    }
+  }
+}

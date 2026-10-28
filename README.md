@@ -1,1 +1,131 @@
-# judia-village
+# the judia village
+
+A small, cozy browser game. Each of Amber's Claude helpers lives in a
+little village, in the house that matches its job, and acts out what it's
+up to. You walk around as Amber and stop by to see what each one is doing.
+
+> **Version 1 is not live.** It is not connected to Claude, to Amber's
+> Claude threads or to any API. Every status comes from one file,
+> `village.json`, that Amber (or Claude) edits by hand. The game says this
+> on screen too.
+
+## Who lives where
+
+| House | Villager | Job |
+| --- | --- | --- |
+| Town Hall (top) | Chief of Staff | The coordinator |
+| Workshop | Product Designer | Printify builds and publishing |
+| Photo Studio | Creative Director | Photos, banners and social |
+| Records Office | Records Keeper | Dashboard, prices and profit tracker |
+| Library | Researcher | Trends, prices and trademarks |
+| Sketch Cottage | Designer Assistant | Concept previews and the Idea Board |
+| Shopfront | Web Designer | The Shopify site |
+| Bank | Operations Manager | LLC and licenses |
+
+The houses sit in a ring around a fountain square.
+
+### The cast (placeholder looks)
+
+Half the village is Black and half is from other cultures, women and men.
+
+| Villager | Look |
+| --- | --- |
+| Chief of Staff | Black woman, deep brown skin, long locs with gold cuffs, black blazer, clipboard |
+| Creative Director | Black woman, caramel skin, big afro, cream top, mauve trousers, camera |
+| Operations Manager | Black man, espresso skin, waves, ochre vest, mauve bow tie, briefcase |
+| Web Designer | Black man, warm brown skin, cornrows, slate hoodie, headphones |
+| Product Designer | Mexican man, tan skin, short wavy hair, mustache, plum shirt, cream apron |
+| Records Keeper | East Asian man, straight black hair, gold glasses, mauve sweater vest |
+| Designer Assistant | Asian woman, black bob with bangs, clay overalls, pencil |
+| Researcher | White woman, auburn side braid, freckles, sage dress, book |
+| Amber | Placeholder: mauve dress and a high bun, until Amber shares her real look |
+
+## How to play
+
+**On a computer:** arrow keys or W A S D to walk. Press **T** next to a
+villager to see their card. **Esc** closes it.
+
+**On a phone:** tap the ground to walk there. Tap a villager (or a house
+with its lantern lit) to see their card.
+
+**What the villagers do:**
+
+- **Working:** goes inside its house. The lantern by the door lights up.
+- **Resting:** lingers in its yard and sometimes strolls to the fountain.
+- **Waiting on Amber:** stands by its door with a mauve **!** overhead.
+
+**Meetings:** ring the bell next to the Town Hall (or press **Call
+meeting**) and everyone gathers around the fountain. Press it again to send
+them back.
+
+Each card shows the villager's role, status, what they're doing now and a
+link, all from `village.json`.
+
+## Updating a status
+
+All the words live in `village.json`. To change them on github.com:
+
+1. Open the repository and click `village.json`.
+2. Click the pencil icon (**Edit this file**) near the top right.
+3. Change the words between the quote marks. For example, change
+   `"status": "resting"` to `"status": "waiting"`.
+4. Click **Commit changes**, then **Commit changes** again in the box that
+   pops up.
+5. Refresh the game.
+
+Rules that keep the file working:
+
+- `status` must be `working`, `resting` or `waiting`.
+- Keep every quote mark and comma. If the game says it couldn't read
+  `village.json`, a missing comma or quote is the usual cause. Ask Claude to
+  check the file.
+- `link` is the web address the card opens. Paste the full address,
+  starting with `https://`.
+- `name` is what shows on the name tag, so you can give villagers real
+  names later.
+- `updated` is plain text. Write any date you like.
+
+## Swapping in real art
+
+See [art/README.md](art/README.md) for exact file names, sizes, guide
+templates and a draft style paragraph. In short: drop a PNG with the right
+name into the right folder and the game uses it instead of the placeholder.
+
+## What's in this folder
+
+| File | What it is |
+| --- | --- |
+| `index.html` | The page that holds the game |
+| `style.css` | How the cards and buttons look |
+| `village.json` | The statuses, words and links (the file you edit) |
+| `js/settings.js` | The map layout and the placeholder looks |
+| `js/placeholders.js` | Draws the placeholder pixel art |
+| `js/game.js` | Walking, villagers, talking and meetings |
+| `js/ui.js` | The cards, help panel and buttons on top of the game |
+| `art/` | Where real art goes, plus guide templates |
+
+## How it's built (plain words)
+
+- **No build step.** The site is plain files, so what's in this folder is
+  exactly what runs. Nothing needs installing.
+- **Phaser 3** (version 3.90) is a free, open-source game engine. The page
+  loads it from a public link (jsDelivr), the same way it loads the
+  Playfair Display and Inter fonts from Google Fonts. Both are free.
+- **No paid tools or services**, and nothing to sign up for.
+- Opening `index.html` straight from your computer won't load
+  `village.json`, because browsers block that for safety. Use the web link
+  instead.
+
+## Getting a link (GitHub Pages)
+
+Not set up yet. This repository is private, and GitHub Pages on a private
+repository needs a paid GitHub plan. Even then, the game page itself would
+be public to anyone with the link. Only GitHub Enterprise can hide a Pages
+site. The choice:
+
+- **Make the repository public** (free): anyone could read the code and
+  `village.json`, so keep private notes out of that file.
+- **Keep it private and upgrade** to a paid GitHub plan: the code stays
+  hidden, but the game link is still public.
+
+Until Amber decides, Claude shares private preview links instead.
