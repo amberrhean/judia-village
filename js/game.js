@@ -20,8 +20,11 @@
     character: (id) => 'art/characters/' + id + '.png',
     building: (id) => 'art/buildings/' + id + '.png',
     fountain: 'art/props/fountain.png',
+    prop: (name) => 'art/props/' + name + '.png',
     ground: 'art/map/ground.png'
   };
+  // How wide each kind of prop art shows, in village pixels.
+  const PROP_WIDTH = { 'tree-green': 112, 'tree-blossom': 112, 'tree-small': 72, lamp: 26, 'bell-post': 36, shrub: 48 };
   const CHARACTER_CELL = 72; // how tall one 128 x 128 cell of real character art shows, in village pixels
   const TALK_RANGE = 84;
   const CELL = 16;
@@ -426,6 +429,7 @@
       });
       Object.keys(ROOMS).forEach((id) => this.load.image('art-room-' + id, 'art/rooms/' + id + '.png'));
       this.load.image('art-fountain', ART.fountain);
+      Object.keys(PROP_WIDTH).forEach((name) => this.load.image('art-' + name, ART.prop(name)));
       this.load.image('art-ground', ART.ground);
     }
 
@@ -490,35 +494,47 @@
       const bp = P.bellPost(); this.addSheet('ph-bell', bp.canvas, bp.frameWidth, bp.frameHeight, 2, 1, true);
       ['green', 'blossom'].forEach((k) => { const t = P.tree(k); this.addSheet('ph-tree-' + k, t.canvas, t.frameWidth, t.frameHeight, 1, 1, true); });
       this.makeGlowTexture();
-      UI.legendArt('lantern', ln.canvas, { x: ln.frameWidth, w: ln.frameWidth, h: ln.frameHeight });
+      this.makeShadowTexture();
+      if (S.buildings.some((b) => this.has('art-bld-' + b.id))) {
+        // real house art shows "working" as a warm glow at the door
+        UI.legendArt('lantern', this.doorIcon(true), { x: 0, w: 108, h: 108, smooth: true });
+        UI.legendArt('lantern-off', this.doorIcon(false), { x: 0, w: 108, h: 108, smooth: true });
+      } else {
+        UI.legendArt('lantern', ln.canvas, { x: ln.frameWidth, w: ln.frameWidth, h: ln.frameHeight });
+        UI.legendArt('lantern-off', ln.canvas, { x: 0, w: ln.frameWidth, h: ln.frameHeight });
+      }
       UI.legendArt('exclaim', ex.canvas);
-      UI.legendArt('lantern-off', ln.canvas, { x: 0, w: ln.frameWidth, h: ln.frameHeight });
 
       // ----- ground -----
+      const artFountain = this.has('art-fountain');
       if (this.has('art-ground')) {
         this.add.image(0, 0, 'art-ground').setOrigin(0).setDisplaySize(W, H).setDepth(-10000);
       } else {
-        const g = P.ground(S);
+        // real house art brings its own garden, so the drawn flower beds step aside
+        const g = P.ground(S, { artBuildings: S.buildings.filter((b) => this.has('art-bld-' + b.id)).map((b) => b.id), artFountain, artShrubs: this.has('art-shrub') });
         this.addSheet('ph-ground', g.canvas, g.canvas.width, g.canvas.height, 1, 1, true);
         this.add.image(0, 0, 'ph-ground', 0).setOrigin(0).setScale(W / g.canvas.width).setDepth(-10000);
       }
 
       // ----- fountain -----
+      // (blockers are things you can't walk through)
       const F = S.fountain;
-      if (this.has('art-fountain')) {
+      this.blockers = [];
+      if (artFountain) {
+        // The art's pool is widest about two thirds of the way down the picture.
         const img = this.textures.get('art-fountain').getSourceImage();
-        this.add.image(F.x, F.y, 'art-fountain').setOrigin(0.5, 1).setScale(128 / img.width).setDepth(F.y);
+        const fw = F.artWidth || 270, fh = img.height * fw / img.width;
+        this.add.image(F.x, F.y + 10, 'shadow').setDisplaySize(fw * 1.05, fh * 0.6).setDepth(-4000);
+        this.add.image(F.x, F.y + fh * 0.35, 'art-fountain').setOrigin(0.5, 1).setScale(fw / img.width).setDepth(F.y + 8);
+        this.blockers.push({ type: 'ellipse', x: F.x, y: F.y + 8, rx: fw * 0.47, ry: fh * 0.24 });
       } else {
         const f = P.fountain();
         this.addSheet('ph-fountain', f.canvas, f.frameWidth, f.frameHeight, 2, 1, true);
         this.anims.create({ key: 'fountain-flow', frames: [{ key: 'ph-fountain', frame: 0 }, { key: 'ph-fountain', frame: 1 }], frameRate: 3, repeat: -1 });
-        const fs = this.add.sprite(F.x, F.y, 'ph-fountain', 0).setOrigin(0.5, 1).setScale(2).setDepth(F.y);
+        const fs = this.add.sprite(F.x, F.y + 8, 'ph-fountain', 0).setOrigin(0.5, 1).setScale(2).setDepth(F.y + 8);
         if (!REDUCED) fs.play('fountain-flow');
+        this.blockers.push({ type: 'ellipse', x: F.x, y: F.y - 18, rx: 64, ry: 24 });
       }
-
-      // ----- blockers (things you can't walk through) -----
-      this.blockers = [];
-      this.blockers.push({ type: 'ellipse', x: F.x, y: F.y - 26, rx: 64, ry: 24 });
 
       // ----- buildings -----
       const data = this.roster.data;
@@ -539,18 +555,30 @@
           { artKey: 'art-plot-' + (i + 1), drawing: P.cottage(h.id), retired: retiredIn(h.raw) });
       });
 
-      // ----- trees, lamps, bell -----
+      // ----- trees, lamps, bell, shrubs -----
       S.trees.forEach((t) => {
-        this.add.image(t.x, t.y, 'ph-tree-' + t.kind).setOrigin(0.5, 1).setScale(2).setDepth(t.y);
+        if (!this.prop('tree-' + t.kind, t.x, t.y)) {
+          this.add.image(t.x, t.y, 'ph-tree-' + (t.kind === 'blossom' ? 'blossom' : 'green')).setOrigin(0.5, 1).setScale(2).setDepth(t.y);
+        }
         this.blockers.push({ type: 'rect', x0: t.x - 14, y0: t.y - 14, x1: t.x + 14, y1: t.y + 2 });
       });
       S.lamps.forEach((l) => {
-        this.add.image(l.x, l.y, 'ph-lamp').setOrigin(0.5, 1).setScale(2).setDepth(l.y);
+        if (!this.prop('lamp', l.x, l.y)) this.add.image(l.x, l.y, 'ph-lamp').setOrigin(0.5, 1).setScale(2).setDepth(l.y);
         this.blockers.push({ type: 'rect', x0: l.x - 8, y0: l.y - 8, x1: l.x + 8, y1: l.y + 2 });
       });
       const B = S.bell;
-      this.bell = this.add.sprite(B.x, B.y, 'ph-bell', 0).setOrigin(0.5, 1).setScale(2).setDepth(B.y);
+      this.bell = this.prop('bell-post', B.x, B.y);
+      if (this.bell) {
+        // the real bell lights up when rung
+        this.bellGlow = this.add.image(B.x, B.y - this.bell.displayHeight * 0.68, 'glow').setBlendMode(Phaser.BlendModes.ADD).setScale(1.1).setDepth(B.y + 0.6).setAlpha(0);
+      } else {
+        this.bell = this.add.sprite(B.x, B.y, 'ph-bell', 0).setOrigin(0.5, 1).setScale(2).setDepth(B.y);
+      }
+      this.bellTop = B.y - this.bell.displayHeight;
       this.blockers.push({ type: 'rect', x0: B.x - 22, y0: B.y - 10, x1: B.x + 22, y1: B.y + 2 });
+      (S.shrubs || []).forEach((sh) => {
+        if (this.prop('shrub', sh.x, sh.y)) this.blockers.push({ type: 'rect', x0: sh.x - 18, y0: sh.y - 12, x1: sh.x + 18, y1: sh.y + 2 });
+      });
 
       this.villageWalk = new WalkArea([{ x0: 14, y0: 24, x1: W - 14, y1: H - 10 }], this.blockers);
 
@@ -614,6 +642,55 @@
       this.game.events.on('postrender', this.syncScreen, this);
     }
 
+    // A little arched door for the help panel: glowing warm when someone is
+    // working inside, gray when the house is closed.
+    doorIcon(lit) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 108;
+      const x = c.getContext('2d');
+      if (lit) {
+        const g = x.createRadialGradient(54, 62, 4, 54, 62, 52);
+        g.addColorStop(0, 'rgba(255,205,110,0.85)');
+        g.addColorStop(1, 'rgba(255,190,90,0)');
+        x.fillStyle = g; x.fillRect(0, 0, 108, 108);
+      }
+      const arch = (l, t, w, h) => {
+        x.beginPath(); x.moveTo(l, t + h); x.lineTo(l, t + w / 2);
+        x.arc(l + w / 2, t + w / 2, w / 2, Math.PI, 0); x.lineTo(l + w, t + h); x.closePath();
+      };
+      x.lineWidth = 4; x.strokeStyle = '#2B2129';
+      arch(26, 14, 56, 82); x.fillStyle = lit ? '#E9DFCF' : '#B5ADB4'; x.fill(); x.stroke();
+      arch(36, 26, 36, 70); x.fillStyle = lit ? '#6F4A68' : '#6F6870'; x.fill(); x.stroke();
+      arch(44, 34, 20, 18); x.fillStyle = lit ? '#FFD98A' : '#8E8597'; x.fill();
+      x.beginPath(); x.arc(64, 66, 3.5, 0, Math.PI * 2); x.fillStyle = lit ? '#E6C77A' : '#A39BA3'; x.fill();
+      return c;
+    }
+
+    // Place a prop's real art (a tree, lamp, bell or shrub) standing at x, y,
+    // with a soft shadow under it. Returns null when there's no art for it.
+    prop(name, x, y) {
+      const key = 'art-' + name;
+      if (!this.has(key) || !PROP_WIDTH[name]) return null;
+      const img = this.textures.get(key).getSourceImage();
+      const w = PROP_WIDTH[name];
+      this.add.image(x, y, 'shadow').setDisplaySize(w * 0.9, Math.max(8, w * 0.22)).setDepth(-4000);
+      return this.add.image(x, y + 2, key).setOrigin(0.5, 1).setScale(w / img.width).setDepth(y);
+    }
+
+    makeShadowTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, 'rgba(58,48,36,0.32)');
+      g.addColorStop(0.6, 'rgba(58,48,36,0.14)');
+      g.addColorStop(1, 'rgba(58,48,36,0)');
+      ctx.setTransform(1, 0, 0, 0.5, 0, 0);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+      if (this.textures.exists('shadow')) this.textures.remove('shadow');
+      this.textures.addCanvas('shadow', c);
+    }
+
     makeGlowTexture() {
       const c = document.createElement('canvas');
       c.width = c.height = 64;
@@ -630,30 +707,42 @@
     makeHouse(b, opts) {
       const artKey = opts.artKey;
       const ph = opts.drawing;
-      const sx = b.w / ph.frameWidth; // village pixels per drawing pixel
-      const left = b.x - b.w / 2, top = b.y - b.h;
-      let sprite, lit = false, art = false;
+      let sprite, lit = false, art = false, footprint, lantern = null, glow;
       if (this.has(artKey)) {
+        // Real art: the bottom of the picture is the front step, a little
+        // below the ground line, and the door is at the bottom middle.
         const img = this.textures.get(artKey).getSourceImage();
-        sprite = this.add.image(b.x, b.y, artKey).setOrigin(0.5, 1).setScale(b.w / img.width);
+        const dw = b.artWidth || b.w, dh = img.height * dw / img.width;
+        const bottom = b.y + 15;
+        sprite = this.add.image(b.x, bottom, artKey).setOrigin(0.5, 1).setScale(dw / img.width);
         art = true;
+        // the round stone base it stands on is widest about a fifth of the way up
+        footprint = { type: 'ellipse', x: b.x, y: bottom - dh * 0.22, rx: dw * 0.44, ry: Math.max(12, dh * 0.22 - 10) };
+        this.add.image(b.x, bottom - dh * 0.2, 'shadow').setDisplaySize(dw * 1.06, dh * 0.4 + 18).setDepth(-4000);
+        // when someone is working inside, the door glows warm
+        glow = this.add.image(b.x, bottom - dh * 0.13, 'glow').setBlendMode(Phaser.BlendModes.ADD).setScale(1.5).setDepth(b.y + 0.6).setVisible(false);
+        b = Object.assign({}, b, { w: dw, h: Math.round(dh - 15) });
       } else {
+        const sx = b.w / ph.frameWidth; // village pixels per drawing pixel
+        const left = b.x - b.w / 2, top = b.y - b.h;
         this.addSheet('ph-bld-' + b.id, ph.canvas, ph.frameWidth, ph.frameHeight, 2, 1, true);
         sprite = this.add.sprite(b.x, b.y, 'ph-bld-' + b.id, 0).setOrigin(0.5, 1).setScale(sx);
         lit = true;
+        footprint = { type: 'rect', x0: left + 6, x1: left + b.w - 6, y0: b.y - b.h * 0.6, y1: b.y - 3 };
+        // the lantern by the door lights up when someone is working inside
+        const lx = left + ph.lantern.x * sx, ly = top + ph.lantern.y * sx;
+        glow = this.add.image(lx, ly + 12, 'glow').setBlendMode(Phaser.BlendModes.ADD).setScale(0.9).setDepth(b.y + 0.6).setVisible(false);
+        lantern = this.add.sprite(lx, ly, 'ph-lantern', 0).setOrigin(0.5, 0).setScale(2).setDepth(b.y + 0.5);
+        b = Object.assign({}, b, { doorX: left + ph.door.x * sx });
       }
       sprite.setDepth(b.y);
-      // Real art puts the front door at the bottom middle; the lantern hangs just right of it.
-      const lx = art ? b.x + 30 : left + ph.lantern.x * sx;
-      const ly = art ? b.y - 54 : top + ph.lantern.y * sx;
-      const glow = this.add.image(lx, ly + 12, 'glow').setBlendMode(Phaser.BlendModes.ADD).setScale(0.9).setDepth(b.y + 0.6).setVisible(false);
-      const lantern = this.add.sprite(lx, ly, 'ph-lantern', 0).setOrigin(0.5, 0).setScale(2).setDepth(b.y + 0.5);
       if (!REDUCED) this.tweens.add({ targets: glow, alpha: { from: 0.6, to: 1 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      const left = b.x - b.w / 2, top = b.y - b.h;
 
-      const doorX = art ? b.x : left + ph.door.x * sx;
+      const doorX = art ? b.x : b.doorX;
       const yardLeft = b.yard === 'left';
       const house = {
-        id: b.id, name: b.name, b, sprite,
+        id: b.id, name: b.name, b, sprite, art,
         door: { x: doorX, y: b.y + 14 },
         doorstep: [doorX + (yardLeft ? -30 : 30), b.y + 24],
         yard: yardLeft
@@ -662,17 +751,17 @@
         worker: null,
         setWorker: (v) => {
           house.worker = v;
-          lantern.setFrame(v ? 1 : 0);
+          if (lantern) lantern.setFrame(v ? 1 : 0);
           glow.setVisible(!!v);
           if (lit) sprite.setFrame(v ? 1 : 0);
         }
       };
       this.houses[b.id] = house;
-      this.blockers.push({ type: 'rect', x0: left + 6, x1: left + b.w - 6, y0: b.y - b.h * 0.6, y1: b.y - 3 });
+      this.blockers.push(footprint);
       if (opts.retired) sprite.setTint(0x8E8597); // a retired villager's house goes dark
       if (S.showBuildingNames) {
         const tag = this.makeTag(opts.retired ? b.name + ' \u00b7 closed' : b.name, { fill: opts.retired ? 0xD9D0D6 : 0xFBF5EA, stroke: 0x2B2129, color: '#2B2129', serif: true });
-        tag.setPosition(b.x, top + 4).setDepth(19000);
+        tag.setPosition(b.x, art ? top - 2 : top + 4).setDepth(19000);
         house.label = tag;
       }
     }
@@ -722,23 +811,28 @@
       }
       return [house.doorstep[0], house.doorstep[1]];
     }
+    // A spot on the stone square, in front of or beside the fountain (not
+    // tucked behind it, where nobody could see them).
     randomPlazaSpot(edge) {
-      const p = S.plaza;
-      for (let i = 0; i < 30; i++) {
-        const a = rand(0, Math.PI * 2), r = edge ? rand(100, 135) : rand(80, 130);
+      const p = S.plaza, R = p.radius;
+      for (let i = 0; i < 40; i++) {
+        const a = rand(-0.35, Math.PI + 0.35), r = edge ? rand(R * 0.78, R * 0.92) : rand(R * 0.7, R * 0.92);
         const x = p.x + Math.cos(a) * r, y = p.y + 20 + Math.sin(a) * r * 0.8;
         if (this.canStand(x, y)) return [x, y];
       }
-      return [p.x, p.y + 140];
+      return [p.x, p.y + R * 0.85];
     }
     // Spots in a ring around the fountain, one per villager, leaving a gap
     // at the bottom for Amber. The ring widens a little as the village grows.
     meetingSlots(n) {
-      const cx = S.fountain.x, cy = S.fountain.y - 22;
+      const big = this.has('art-fountain');
+      const cx = S.fountain.x, cy = S.fountain.y - (big ? 4 : 22);
       const total = n + 1, step = 360 / total;
-      const rx = 150 + Math.max(0, n - 8) * 10, ry = 100 + Math.max(0, n - 8) * 7;
+      const rx = (big ? 205 : 150) + Math.max(0, n - 8) * 10, ry = (big ? 140 : 100) + Math.max(0, n - 8) * 7;
+      // with the tall fountain, nobody stands straight behind its spire
+      const start = big ? 270 + step / 2 : 270;
       const angles = [];
-      for (let k = 0; k < total; k++) angles.push(270 + k * step);
+      for (let k = 0; k < total; k++) angles.push(start + k * step);
       let skip = 0, best = Infinity;
       angles.forEach((d, k) => { const diff = Math.abs((d % 360) - 90); if (diff < best) { best = diff; skip = k; } });
       return angles.filter((_, k) => k !== skip).map((d) => {
@@ -788,7 +882,9 @@
     toggleMeeting() {
       this.meeting = !this.meeting;
       UI.setMeeting(this.meeting);
-      if (!REDUCED) {
+      if (!REDUCED && this.bellGlow) {
+        this.tweens.add({ targets: this.bellGlow, alpha: { from: 1, to: 0 }, duration: 260, repeat: 2 });
+      } else if (!REDUCED) {
         this.bell.setFrame(1);
         this.time.delayedCall(180, () => this.bell.setFrame(0));
         this.time.delayedCall(360, () => this.bell.setFrame(1));
@@ -847,7 +943,7 @@
         });
         if (hit) { this.openCard(hit, false); return; }
         // the bell?
-        if (wx > S.bell.x - 26 && wx < S.bell.x + 26 && wy > S.bell.y - 82 && wy < S.bell.y + 6) { this.toggleMeeting(); return; }
+        if (wx > S.bell.x - 26 && wx < S.bell.x + 26 && wy > this.bellTop + 2 && wy < S.bell.y + 6) { this.toggleMeeting(); return; }
         // a door you can go inside?
         const doorHouse = Object.values(this.houses).find((h) => ROOMS[h.id] && Math.abs(wx - h.door.x) < 30 && wy > h.b.y - 62 && wy < h.b.y + 34);
         if (doorHouse) { this.closeCard(); this.goInside(doorHouse); return; }
@@ -976,7 +1072,7 @@
         this.room = null;
         p.x = house.door.x; p.y = house.door.y + 22;
         p.face('down'); p.sync();
-        cam.setBackgroundColor('#A9BC88');
+        cam.setBackgroundColor('#9EA368');
         this.applyCameraBounds();
         cam.centerOn(p.x, p.y);
         cam.fadeIn(REDUCED ? 1 : 320, 18, 13, 16);
@@ -1050,7 +1146,7 @@
         const s = this.toScreen(ax, ay), sb = this.toScreen(ax, by);
         UI.placeCard(s.x, s.y, sb.y);
       }
-      const bs = this.toScreen(S.bell.x, S.bell.y - 84);
+      const bs = this.toScreen(S.bell.x, this.bellTop - 2);
       UI.placeMeetingButton(bs.x, bs.y, !this.room);
       // "Enter Workshop" by a door outside, "Back outside" by the door inside
       const p = this.player;
@@ -1062,7 +1158,8 @@
       } else {
         const h = this.doorNear(p.x, p.y);
         const open = h && ROOMS[h.id];
-        const ds = open ? this.toScreen(h.door.x, h.b.y - 66) : { x: 0, y: 0 };
+        // above the door on a drawn house; below it on real art, so the button doesn't cover the picture
+        const ds = open ? this.toScreen(h.door.x, h.art ? h.b.y + 100 : h.b.y - 66) : { x: 0, y: 0 };
         UI.placeDoorButton(ds.x, ds.y, open ? 'Enter ' + h.name : '', !!open, 'E');
       }
     }
@@ -1179,7 +1276,7 @@
       type: Phaser.AUTO,
       parent: el,
       width: w, height: h,
-      backgroundColor: '#A9BC88',
+      backgroundColor: '#9EA368',
       scale: { mode: Phaser.Scale.NONE, zoom: 1 / DPR },
       render: { antialias: true, roundPixels: true },
       banner: false

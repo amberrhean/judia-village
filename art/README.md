@@ -56,38 +56,51 @@ the size of the placeholders now.
 
 ## Buildings (8 files) → `art/buildings/`
 
-| Building | File name | Size (pixels) |
-| --- | --- | --- |
-| Town Hall | `town-hall.png` | 1024 × 960 |
-| Sketch Cottage | `sketch-cottage.png` | 704 × 640 |
-| Workshop | `workshop.png` | 768 × 704 |
-| Photo Studio | `photo-studio.png` | 768 × 704 |
-| Records Office | `records-office.png` | 768 × 704 |
-| Library | `library.png` | 768 × 704 |
-| Shopfront | `shopfront.png` | 768 × 704 |
-| Bank | `bank.png` | 832 × 736 |
-| A hired villager's house | its house name in lowercase with hyphens, like `print-shop.png` | 768 × 704 |
+The current set is the warm futuristic village made in Magnific.
 
-- Seen from the front and a little above, like the placeholders.
+| Building | File name |
+| --- | --- |
+| Town Hall | `town-hall.png` |
+| Sketch Cottage | `sketch-cottage.png` |
+| Workshop | `workshop.png` |
+| Photo Studio | `photo-studio.png` |
+| Records Office | `records-office.png` |
+| Library | `library.png` |
+| Shopfront | `shopfront.png` |
+| Bank | `bank.png` |
+| A hired villager's house | its house name in lowercase with hyphens, like `print-shop.png` |
+
+- **Any size works.** The game shows each house at the width set as
+  `artWidth` in `js/settings.js` (200 to 300 village pixels), and the
+  height follows the picture. Make the picture about three times that
+  width (around 600 to 900 pixels) so it stays sharp on phones.
+- Seen from the front and a little above, standing on a round stone base.
 - **Front door at the bottom middle.** Villagers walk to the bottom middle
   of each building to go inside.
-- **The bottom edge of the image is the ground line.** No grass or shadow
-  strip under the building.
-- **Leave a little room right of the door.** The game hangs a small lantern
-  there that lights up when someone is working inside.
+- **The bottom edge of the picture is the front step.** No grass or
+  shadow strip under it; the game adds a soft shadow.
+- When someone is working inside, the game makes the front door glow warm.
 - The game shows a name plate above each building. If your art has its own
   signs, ask Claude to turn the plates off (it's one setting,
   `showBuildingNames`, in `js/settings.js`).
-- Guides: `art/templates/buildings/`.
+- Guides for the older placeholder houses: `art/templates/buildings/`.
 
-## Fountain (1 file) → `art/props/`
+## Props → `art/props/`
 
-| What | File name | Size (pixels) |
+| What | File name | Shows about this wide (village pixels) |
 | --- | --- | --- |
-| Fountain | `fountain.png` | 512 × 448 |
+| Fountain | `fountain.png` | 270 |
+| Big green tree | `tree-green.png` | 112 |
+| Blossom tree | `tree-blossom.png` | 112 |
+| Small green tree | `tree-small.png` | 72 |
+| Lamp post | `lamp.png` | 26 |
+| Meeting bell post | `bell-post.png` | 36 |
+| Flowering shrub | `shrub.png` | 48 |
 
-Bottom of the image = the bottom of the basin. Guide:
-`art/templates/props/fountain-guide.png`.
+The bottom of each picture is where it touches the ground (the bottom
+of the trunk, post or basin). For the fountain, the middle of the pool
+sits about two thirds of the way down the picture. Where the trees,
+lamps and shrubs stand is set in `js/settings.js`.
 
 ## Ground (optional, 1 file) → `art/map/`
 
@@ -101,8 +114,8 @@ trees and the fountain are separate and get placed on top. The guide
 `art/templates/map/ground-guide.png` shows where everything lands. This file
 can be a normal PNG (no transparency needed).
 
-Trees, lamp posts, the bell, lanterns and the mauve "!" stay drawn in code
-for now. Say the word if you want art slots for those too.
+The open plots, the little lanterns on drawn houses and the mauve "!"
+stay drawn in code.
 
 ## Rooms inside the houses (optional) → `art/rooms/`
 

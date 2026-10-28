@@ -4,30 +4,34 @@
 // Words and statuses live in village.json, not here.
 //
 // Positions are in "village pixels". The whole map is
-// 1280 wide and 1180 tall. x goes left to right, y goes top to bottom.
+// 1280 wide and 1540 tall. x goes left to right, y goes top to bottom.
 // =============================================================
 
 window.VILLAGE_SETTINGS = {
   world: { width: 1280, height: 1540 },
 
   // The fountain sits in the middle of the round stone square.
-  fountain: { x: 640, y: 640 },
-  plaza: { x: 640, y: 600, radius: 150 },
+  // x, y = the middle of its pool. artWidth = how wide the real art
+  // (art/props/fountain.png) shows.
+  fountain: { x: 640, y: 632, artWidth: 270 },
+  plaza: { x: 640, y: 600, radius: 190 },
 
   // Each building: where it stands (x = middle, y = the ground line
-  // under its front wall) and how big it shows on screen (w, h).
+  // under its front wall) and how big the placeholder shows (w, h).
+  // artWidth: how wide the real art in art/buildings shows. Its height
+  // follows the picture's shape.
   // yard: which side of the front door the villager's yard is on.
   // Set showBuildingNames to false if your real art has its own signs.
   showBuildingNames: true,
   buildings: [
-    { id: 'town-hall',      name: 'Town Hall',      x: 640,  y: 340,  w: 256, h: 240, yard: 'left' },
-    { id: 'sketch-cottage', name: 'Sketch Cottage', x: 330,  y: 410,  w: 176, h: 160, yard: 'left' },
-    { id: 'workshop',       name: 'Workshop',       x: 950,  y: 410,  w: 192, h: 176, yard: 'right' },
-    { id: 'library',        name: 'Library',        x: 180,  y: 680,  w: 192, h: 176, yard: 'right' },
-    { id: 'photo-studio',   name: 'Photo Studio',   x: 1100, y: 680,  w: 192, h: 176, yard: 'left' },
-    { id: 'records-office', name: 'Records Office', x: 330,  y: 950,  w: 192, h: 176, yard: 'left' },
-    { id: 'shopfront',      name: 'Shopfront',      x: 950,  y: 950,  w: 192, h: 176, yard: 'right' },
-    { id: 'bank',           name: 'Bank',           x: 640,  y: 1050, w: 208, h: 184, yard: 'right' }
+    { id: 'town-hall',      name: 'Town Hall',      x: 640,  y: 340,  w: 256, h: 240, artWidth: 300, yard: 'left' },
+    { id: 'sketch-cottage', name: 'Sketch Cottage', x: 330,  y: 410,  w: 176, h: 160, artWidth: 210, yard: 'left' },
+    { id: 'workshop',       name: 'Workshop',       x: 950,  y: 410,  w: 192, h: 176, artWidth: 210, yard: 'right' },
+    { id: 'library',        name: 'Library',        x: 180,  y: 680,  w: 192, h: 176, artWidth: 220, yard: 'right' },
+    { id: 'photo-studio',   name: 'Photo Studio',   x: 1100, y: 680,  w: 192, h: 176, artWidth: 220, yard: 'left' },
+    { id: 'records-office', name: 'Records Office', x: 330,  y: 950,  w: 192, h: 176, artWidth: 200, yard: 'left' },
+    { id: 'shopfront',      name: 'Shopfront',      x: 950,  y: 950,  w: 192, h: 176, artWidth: 210, yard: 'right' },
+    { id: 'bank',           name: 'Bank',           x: 640,  y: 1050, w: 208, h: 184, artWidth: 225, yard: 'right' }
   ],
 
   // Sandy footpaths, as lists of [x, y] points. They are only painted
@@ -58,22 +62,30 @@ window.VILLAGE_SETTINGS = {
   plotSize: { w: 192, h: 176 },
 
   // The bell post next to the Town Hall. Ringing it calls a meeting.
-  bell: { x: 752, y: 392 },
+  bell: { x: 806, y: 408 },
 
-  // Trees (x, y = bottom of the trunk). kind: 'green' or 'blossom'.
+  // Trees (x, y = bottom of the trunk). kind: 'green', 'blossom' or 'small'.
   trees: [
     { x: 80, y: 160, kind: 'blossom' },  { x: 170, y: 250, kind: 'green' },
-    { x: 466, y: 214, kind: 'green' },   { x: 814, y: 214, kind: 'blossom' },
+    { x: 462, y: 214, kind: 'small' },   { x: 818, y: 214, kind: 'small' },
     { x: 1110, y: 250, kind: 'green' },  { x: 1200, y: 160, kind: 'blossom' },
     { x: 60, y: 470, kind: 'blossom' },  { x: 1222, y: 470, kind: 'green' },
     { x: 70, y: 880, kind: 'green' },    { x: 1210, y: 880, kind: 'blossom' },
     { x: 90, y: 1130, kind: 'blossom' }, { x: 1190, y: 1130, kind: 'blossom' },
-    { x: 440, y: 1150, kind: 'green' },  { x: 840, y: 1150, kind: 'green' }
+    { x: 440, y: 1150, kind: 'small' },  { x: 840, y: 1150, kind: 'small' }
   ],
 
-  // Lamp posts around the fountain square.
+  // Flowering shrubs (x, y = the bottom of the shrub). Only shown once
+  // their art (art/props/shrub.png) is in place.
+  shrubs: [
+    { x: 80, y: 600 }, { x: 1200, y: 600 }, { x: 150, y: 790 }, { x: 1130, y: 790 },
+    { x: 500, y: 1120 }, { x: 780, y: 1120 }
+  ],
+
+  // Lamp posts around the edge of the fountain square, between the paths.
   lamps: [
-    { x: 515, y: 478 }, { x: 765, y: 478 }, { x: 515, y: 738 }, { x: 765, y: 738 }
+    { x: 536, y: 428 }, { x: 744, y: 428 }, { x: 813, y: 704 },
+    { x: 467, y: 704 }, { x: 572, y: 788 }, { x: 708, y: 788 }
   ],
 
   // Where Amber starts.

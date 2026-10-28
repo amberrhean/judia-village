@@ -181,11 +181,12 @@
     if (!c || !canvas) return;
     const fw = frame ? frame.w : canvas.width, fh = frame ? frame.h : canvas.height;
     const fx = frame ? frame.x : 0;
-    const s = Math.floor(Math.min(36 / fw, 36 / fh) * 2) / 2 || 1;
+    const smooth = !!(frame && frame.smooth); // painted pictures scale smoothly; pixel art stays crisp
+    const s = smooth ? 36 / Math.max(fw, fh) : Math.floor(Math.min(36 / fw, 36 / fh) * 2) / 2 || 1;
     const dpr = Math.min(window.devicePixelRatio || 1, 3);
     c.width = 36 * dpr; c.height = 36 * dpr;
     const ctx = c.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = smooth;
     ctx.drawImage(canvas, fx, 0, fw, fh, (c.width - fw * s * dpr) / 2, (c.height - fh * s * dpr) / 2, fw * s * dpr, fh * s * dpr);
   }
 

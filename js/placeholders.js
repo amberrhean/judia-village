@@ -1281,21 +1281,29 @@
 
   // =============================================================
   // THE GROUND: grass, paths, the round stone square, flowers.
-  // Drawn at half size (640 x 590), shown at full size.
+  // Drawn at half size (640 x 770), shown at full size.
+  // opts.artBuildings: ids of houses with real art. Their art brings its
+  //   own garden, so no flower bed is drawn in front of them.
+  // opts.artFountain: true when the real fountain art covers the middle.
+  // opts.artShrubs: true when real shrub art is placed on top instead.
   // =============================================================
-  function ground(S) {
+  function ground(S, opts) {
+    opts = opts || {};
     const W = Math.round(S.world.width / 2), H = Math.round(S.world.height / 2);
     const p = new Pix(W, H);
     const r = rng(42);
-    const GRASS = '#A9BC88', GRASS_D = '#94A874', GRASS_L = '#BCCC9C';
+    // a warm olive lawn with tufts and tiny flowers
+    const GRASS = '#9EA368', GRASS_D = '#8C935C', GRASS_L = '#ABB074';
     p.rect(0, 0, W - 1, H - 1, GRASS);
     for (let i = 0; i < 2600; i++) {
       const x = Math.floor(r() * W), y = Math.floor(r() * H);
       if (r() < 0.6) { p.set(x, y, GRASS_D); p.set(x - 1, y - 1, GRASS_D); p.set(x + 1, y - 1, GRASS_D); }
       else p.set(x, y, GRASS_L);
     }
-    // paths
-    const PATH = '#EADCC0', PATH_E = '#D3BF9C', PEBBLE = '#CDB894';
+    const FLOWERS = ['#E3B7D3', '#C9A6DE', '#F4EBDC', '#E6C77A'];
+    for (let i = 0; i < 520; i++) p.set(Math.floor(r() * W), Math.floor(r() * H), FLOWERS[i % 4]);
+    // cream stone paths with a thin line of soft mauve light down the middle
+    const PATH = '#E9DFCF', PATH_E = '#D6C8B4', PEBBLE = '#DDD1BE', LIGHT = '#CFAACD';
     const stamp = (x, y, rad, c) => p.ellipse(x, y, rad, rad * 0.9, c);
     const walk = (pts, fn) => {
       for (let i = 0; i < pts.length - 1; i++) {
@@ -1312,39 +1320,43 @@
       const i4 = (y * W + x) * 4;
       if (p.d[i4] === rgba(PATH)[0] && p.d[i4 + 1] === rgba(PATH)[1]) p.set(x, y, PEBBLE);
     }
-    // the round stone square
+    paths.forEach((pts) => walk(pts, (x, y) => p.set(Math.round(x), Math.round(y), LIGHT)));
+    // the round stone square: rings of paving, spokes, and a ring of light
     const cx = S.plaza.x / 2, cy = S.plaza.y / 2, R = S.plaza.radius / 2;
-    p.ellipse(cx, cy, R + 2, R + 2, '#C3AF8B');
+    p.ellipse(cx, cy, R + 2, R + 2, PATH_E);
     p.ellipse(cx, cy, R, R, (x, y) => {
-      const row = Math.floor((y - cy + 200) / 5);
-      const off = (row % 2) * 4;
-      const col = Math.floor((x + off - cx + 200) / 8);
-      if ((y - cy + 200) % 5 === 0 || (x + off - cx + 200) % 8 === 0) return '#D6C5A6';
-      const n = (col * 31 + row * 17) % 13;
-      if (n === 0) return '#E8D9E0';
-      if (n === 5) return '#E5D7BD';
-      return '#EFE4CF';
+      const dx = x + 0.5 - cx, dy = y + 0.5 - cy, d = Math.hypot(dx, dy);
+      if (Math.abs(d - (R - 5)) < 0.6) return LIGHT;
+      if (d > 30 && d < R - 6 && Math.abs(((d - 30) % 11.5) - 5.75) > 5.2) return '#DBCFBD';
+      const a = Math.atan2(dy, dx), step = Math.PI / 12;
+      const off = Math.abs(a - Math.round(a / step) * step) * d;
+      if (d > 30 && d < R - 6 && off < 0.5) return '#DED3C2';
+      return '#ECE3D4';
     });
-    // a ring of soft mauve stones around the fountain
-    p.ellipse(cx, cy + 20, 44, 26, (x, y) => {
-      const dx = (x + 0.5 - cx) / 44, dy = (y + 0.5 - cy - 20) / 26;
-      const d = dx * dx + dy * dy;
-      return d > 0.8 ? ((x + y) % 3 === 0 ? '#D9C3D1' : '#E6D3DF') : null;
-    });
-    // flower beds along the front of each building
+    // a ring of soft mauve stones around the small drawn fountain
+    if (!opts.artFountain) {
+      p.ellipse(cx, cy + 20, 44, 26, (x, y) => {
+        const dx = (x + 0.5 - cx) / 44, dy = (y + 0.5 - cy - 20) / 26;
+        const d = dx * dx + dy * dy;
+        return d > 0.8 ? ((x + y) % 3 === 0 ? '#D9C3D1' : '#E6D3DF') : null;
+      });
+    }
+    // flower beds along the front of each drawn building
+    const artBuildings = new Set(opts.artBuildings || []);
     S.buildings.forEach((b) => {
+      if (artBuildings.has(b.id)) return;
       const y = Math.round(b.y / 2) + 3;
       const x0 = Math.round((b.x - b.w / 2) / 2) + 4, x1 = Math.round((b.x + b.w / 2) / 2) - 4;
       const doorL = Math.round(b.x / 2) - 9, doorR = Math.round(b.x / 2) + 9;
       for (let x = x0; x <= x1; x++) {
         if (x > doorL && x < doorR) continue;
-        p.set(x, y, '#7E9864'); p.set(x, y + 1, '#6C8556');
+        p.set(x, y, '#7E8A4E'); p.set(x, y + 1, '#6A7542');
         if (x % 3 === 0) p.set(x, y - 1, [MAUVE, '#FFF6EA', OCHRE, '#C99CBB'][(x / 3) % 4 | 0]);
       }
     });
-    // a few round bushes
-    [[40, 300], [600, 300], [250, 560], [390, 560], [140, 400], [500, 400]].forEach(([x, y]) => {
-      p.ellipse(x, y, 7, 5, '#86A06C'); p.ellipse(x + 1, y + 2, 5, 3, '#6C8556'); p.set(x - 2, y - 2, '#A3BB86'); p.set(x - 3, y - 1, '#A3BB86');
+    // a few round bushes (real shrub art replaces them)
+    if (!opts.artShrubs) [[40, 300], [600, 300], [250, 560], [390, 560], [140, 400], [500, 400]].forEach(([x, y]) => {
+      p.ellipse(x, y, 7, 5, '#7E8A4E'); p.ellipse(x + 1, y + 2, 5, 3, '#6A7542'); p.set(x - 2, y - 2, '#9AA662'); p.set(x - 3, y - 1, '#9AA662');
     });
     const c = canvas(W, H);
     p.drawTo(c.getContext('2d'), 0, 0);

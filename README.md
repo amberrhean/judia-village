@@ -49,11 +49,11 @@ Villagers hired later get a starting look picked from their id, which a
 villager to see their card. **Esc** closes it.
 
 **On a phone:** tap the ground to walk there. Tap a villager (or a house
-with its lantern lit) to see their card.
+whose front door is glowing) to see their card.
 
 **What the villagers do:**
 
-- **Working:** goes inside its house. The lantern by the door lights up.
+- **Working:** goes inside its house. Its front door glows warm.
 - **Resting:** lingers in its yard and sometimes strolls to the fountain.
 - **Waiting on Amber:** stands by its door with a mauve **!** overhead.
 
@@ -150,6 +150,15 @@ the same way as a status (steps above):
 For a style that isn't on the list, ask Claude to draw it. Once real art is
 in `art/characters/amber.png`, the game uses that file instead of these
 settings, so a new look would mean a new art sheet.
+
+## The look
+
+The houses, fountain, trees, lamp posts, bell and shrubs are painted
+pixel art made in Magnific in the "warm futuristic" style Amber chose:
+cream stone, soft mauve, black accents and dot purple light. Each house
+shows its villager's job (a gift box Workshop, a shopping bag Shopfront,
+a filing cabinet Records Office, a stack of books Library, and so on).
+The ground, the open plots and the people are still drawn in code.
 
 ## Swapping in real art
 
