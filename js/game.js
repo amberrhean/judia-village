@@ -1,8 +1,9 @@
 // =============================================================
 // THE JUDIA VILLAGE: THE GAME
 // Built on Phaser 3, a free game engine loaded from a public link.
-// Version 1 reads statuses from village.json only. It is not
-// connected to Claude or any API.
+// Statuses come from the Chief of Staff's notes (js/feed.js) when the
+// village is opened from its claude.ai link, else from village.json.
+// The page only reads them; it never talks to Claude or the threads.
 // =============================================================
 
 (function () {
@@ -58,6 +59,17 @@
       return { data: { villagers: {} }, ok: false };
     }
   }
+
+  // When a note from the Chief changed, like "Oct 28, 4:12 pm"
+  function formatTime(ms) {
+    const d = new Date(ms);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' +
+      d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase();
+  }
+  // A thread's state, as the villager acts it out
+  const STATE_TO_STATUS = { waiting: 'waiting', working: 'working', idle: 'resting', resolved: 'resting' };
+  const STATE_RANK = { waiting: 0, working: 1, idle: 2, resolved: 3 };
+  const byUrgency = (a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || b.updated - a.updated;
 
   const slugOf = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
@@ -153,7 +165,7 @@
   }
 
   // =============================================================
-  // A villager: acts out its status from village.json.
+  // A villager: acts out its status (from the Chief or village.json).
   // =============================================================
   class Villager extends Person {
     constructor(scene, info, look, house, x, y) {
@@ -167,6 +179,8 @@
       this.bang = scene.add.image(x, y, 'ph-exclaim').setOrigin(0.5, 1).setScale(1.5).setDepth(20001);
       this.bang.setVisible(info.status === 'waiting');
       this.bangBob = 0;
+      this.base = info;     // what village.json says, kept as the backup
+      this.replan = false;  // set when the status changes while the village is open
     }
     get status() { return this.info.status; }
 
@@ -240,6 +254,13 @@
     }
 
     update(dt) {
+      // a new status: drop what they were doing and head for the right spot
+      // (after a talk, a meeting or stepping indoors has finished)
+      if (this.replan && !this.scene.meeting && ['pause', 'doorstep', 'inside', 'walking'].includes(this.state)) {
+        this.replan = false;
+        this.path = null; this.onArrive = null;
+        this.resume();
+      }
       if (this.state === 'walking') {
         if (this.followPath(dt, S.villagerSpeed)) {
           this.state = 'arrived';
@@ -640,7 +661,18 @@
 
       // start everyone off
       this.villagers.forEach((v, i) => { v.sync(); v.state = 'pause'; v.timer = 0.3 + i * 0.25; });
-      UI.setWaiting(this.villagers.filter((v) => v.status === 'waiting').length);
+      UI.setWaiting(this.villagers.filter((v) => v.status === 'waiting').length, false);
+      UI.setSource('file', updated);
+
+      // the Chief of Staff's notes, when this copy of the village can read them
+      this.threads = [];
+      this.feedChecked = 0;
+      if (window.VillageFeed) {
+        window.VillageFeed.start(
+          (threads) => { this.threads = threads; this.refreshStatuses(); },
+          (meta) => { this.feedChecked = meta.checked; this.refreshStatuses(); }
+        ).then((ok) => { if (ok) { this.feedOn = true; this.refreshStatuses(); } });
+      }
 
       if (!this.villageOk) {
         UI.toast('Couldn’t read village.json, so everyone is shown as resting. Open the village from its preview link rather than from the file on your computer.', 7000);
@@ -649,6 +681,77 @@
       this.setupInput();
       this.setupCamera();
       this.game.events.on('postrender', this.syncScreen, this);
+    }
+
+    // ---------- statuses from the Chief of Staff (see js/feed.js) ----------
+    // Each villager shows its most urgent open thread: waiting, then working,
+    // then idle. Threads that belong to no villager go on the notice board.
+    // With no notes yet, everyone goes back to what village.json says.
+    refreshStatuses() {
+      if (!this.feedOn) return;
+      const threads = this.threads;
+      const live = threads.length > 0;
+      const who = {};
+      this.villagers.concat(this.residents).forEach((v) => { who[v.info.id] = v; });
+      // a thread with no link of its own opens the project instead
+      const project = who['chief-of-staff'] ? who['chief-of-staff'].base.link : '';
+      const mine = {}, board = [];
+      threads.forEach((t) => {
+        const own = safeLink(t.link);
+        const thread = Object.assign({}, t, { link: own || project, ownLink: !!own });
+        if (t.villager && who[t.villager]) (mine[t.villager] = mine[t.villager] || []).push(thread);
+        else if (t.state !== 'resolved') board.push(Object.assign(thread, { stray: t.villager || '' }));
+      });
+      board.sort(byUrgency);
+      const latest = Math.max(this.feedChecked || 0, ...threads.map((t) => t.updated));
+      const when = latest ? formatTime(latest) : '';
+      let waiting = board.filter((t) => t.state === 'waiting').length;
+
+      this.villagers.forEach((v) => {
+        const base = v.base;
+        const open = (mine[v.info.id] || []).filter((t) => t.state !== 'resolved').sort(byUrgency);
+        const top = open[0];
+        let info;
+        if (!live) info = base;
+        else if (top) {
+          info = Object.assign({}, base, {
+            status: STATE_TO_STATUS[top.state], statusNote: top.progress, thread: top.title,
+            doing: top.line || top.title, link: top.ownLink ? top.link : base.link || top.link,
+            linkLabel: top.ownLink ? 'Open thread' : 'Open link',
+            updated: top.updated ? formatTime(top.updated) : when, more: open.slice(1), live: true
+          });
+        } else {
+          info = Object.assign({}, base, {
+            status: 'resting', statusNote: '', thread: '', doing: 'No open threads right now.',
+            updated: when, more: [], live: true
+          });
+        }
+        waiting += open.filter((t) => t.state === 'waiting').length;
+        const was = v.info.status;
+        v.info = info;
+        if (info.status !== was) {
+          v.replan = true;
+          if (this.feedShown && info.status === 'waiting') UI.toast(info.name + ' is waiting on you.', 4000);
+        }
+        if (this.cardTarget === v) UI.showCard(info);
+      });
+
+      this.boardWaiting = live && board.some((t) => t.state === 'waiting');
+      if (live) UI.setWaiting(waiting, true);
+      else UI.setWaiting(this.villagers.filter((v) => v.status === 'waiting').length, false);
+      UI.setBoard(live ? board : null);
+      UI.setSource(live ? 'chief' : 'pending', live ? when : this.village.updated || '');
+      if (live) this.feedShown = true;
+    }
+
+    // The waiting chip steps through everyone waiting, then the notice board.
+    nextWaiting() {
+      const stops = this.villagers.filter((v) => v.status === 'waiting');
+      if (this.boardWaiting) stops.push('board');
+      if (!stops.length) return;
+      this.waitIndex = ((this.waitIndex == null ? -1 : this.waitIndex) + 1) % stops.length;
+      const stop = stops[this.waitIndex];
+      if (stop === 'board') { this.closeCard(); UI.showBoard(); } else this.openCard(stop, false);
     }
 
     // A little arched door for the help panel: glowing warm when someone is
@@ -909,7 +1012,7 @@
       this.keys = kb.createCursorKeys();
       this.wasd = kb.addKeys('W,A,S,D');
       kb.on('keydown-T', () => {
-        if (UI.aboutOpen()) return;
+        if (UI.panelOpen()) return;
         TOUCH = false;
         if (UI.cardOpen()) { this.closeCard(); return; }
         const v = this.targetAt(this.player.x, this.player.y);
@@ -918,12 +1021,12 @@
         else UI.toast('Walk up close to a villager, then press T.', 2200);
       });
       kb.on('keydown-ESC', () => {
-        if (UI.aboutOpen() || UI.aboutJustClosed()) return;
+        if (UI.panelOpen() || UI.panelJustClosed()) return;
         if (UI.cardOpen()) this.closeCard();
         else if (this.room) this.leaveRoom();
       });
       kb.on('keydown-E', () => {
-        if (UI.aboutOpen() || this.transitioning) return;
+        if (UI.panelOpen() || this.transitioning) return;
         TOUCH = false;
         if (this.room) {
           if (this.nearInsideDoor()) this.leaveRoom();
@@ -937,7 +1040,7 @@
       });
 
       this.input.on('pointerdown', (pointer) => {
-        if (UI.aboutOpen()) return;
+        if (UI.panelOpen()) return;
         if (pointer.wasTouch) TOUCH = true;
         if (this.transitioning) return;
         const pt = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
@@ -1178,7 +1281,7 @@
       const p = this.player;
       const k = this.keys, a = this.wasd;
       let mx = 0, my = 0;
-      if (!UI.aboutOpen() && !this.transitioning) {
+      if (!UI.panelOpen() && !this.transitioning) {
         if (k.left.isDown || a.A.isDown) mx -= 1;
         if (k.right.isDown || a.D.isDown) mx += 1;
         if (k.up.isDown || a.W.isDown) my -= 1;
@@ -1255,11 +1358,7 @@
       onMeeting: () => game && game.scene.getScene('village').toggleMeeting(),
       onWaiting: () => {
         const scene = game && game.scene.getScene('village');
-        if (!scene) return;
-        const waiting = scene.villagers.filter((v) => v.status === 'waiting');
-        if (!waiting.length) return;
-        scene.waitIndex = ((scene.waitIndex == null ? -1 : scene.waitIndex) + 1) % waiting.length;
-        scene.openCard(waiting[scene.waitIndex], false);
+        if (scene && scene.villagers) scene.nextWaiting();
       },
       onDoor: () => {
         const scene = game && game.scene.getScene('village');

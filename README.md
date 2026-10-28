@@ -4,10 +4,14 @@ A small, cozy browser game. Each of Amber's Claude helpers lives in a
 little village, in the house that matches its job, and acts out what it's
 up to. You walk around as Amber and stop by to see what each one is doing.
 
-> **Version 1 is not live.** It is not connected to Claude, to Amber's
-> Claude threads or to any API. Every status comes from one file,
-> `village.json`, that Amber (or Claude) edits by hand. The game says this
-> on screen too.
+> **Where the statuses come from.** Amber's Chief of Staff watches her
+> Claude Code project's Threads panel and writes each thread's status into
+> the village's own small storage. The village redraws as soon as he does.
+> The page only reads: it can't talk to the threads, and to answer one you
+> open it from a card. `village.json` is the backup, used until the Chief's
+> first update and whenever the village is opened anywhere other than its
+> claude.ai link. His instructions are in
+> [CHIEF-INSTRUCTIONS.md](CHIEF-INSTRUCTIONS.md).
 
 ## Who lives where
 
@@ -57,6 +61,11 @@ whose front door is glowing) to see their card.
 - **Resting:** lingers in its yard and sometimes strolls to the fountain.
 - **Waiting on Amber:** stands by its door with a mauve **!** overhead.
 
+A villager with more than one thread shows the most urgent one (waiting,
+then working, then idle) and lists the others on its card. Threads that
+belong to no villager go on the **Notice board**, top right. The waiting
+chip counts every thread waiting on Amber; tapping it steps through them.
+
 **Going inside:** walk up to a house door and press **E** (or tap the door
 on a phone). The screen fades and you're inside, walking with the same
 controls. Walk back out the door, or press **Esc**, to step outside in
@@ -69,12 +78,14 @@ village has them working, and is out in the yard when it doesn't.
 meeting**) and everyone gathers around the fountain. Press it again to send
 them back.
 
-Each card shows the villager's role, status, what they're doing now and a
-link, all from `village.json`.
+Each card shows the villager's role, status, what they're doing now (with
+progress like 5/8 when the thread has it) and a link to the thread.
 
 ## Updating a status
 
-All the words live in `village.json`. To change them on github.com:
+Normally you don't: the Chief of Staff does it (see the top of this page).
+If he can't, or for the names, roles, houses and links, the words live in
+`village.json`. To change them on github.com:
 
 1. Open the repository and click `village.json`.
 2. Click the pencil icon (**Edit this file**) near the top right.

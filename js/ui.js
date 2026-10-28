@@ -1,6 +1,6 @@
 // =============================================================
 // THE JUDIA VILLAGE: ON-SCREEN CARDS AND BUTTONS
-// The title card, talk cards, help panel and meeting button are
+// The title card, talk cards, help panel, notice board and meeting button are
 // regular web page parts layered over the game, so the text stays
 // sharp and the links work like normal links.
 // =============================================================
@@ -13,9 +13,11 @@
     waiting: () => 'Waiting on Amber',
     retired: () => 'Retired, kept for history'
   };
+  const STATE_TEXT = { waiting: 'Waiting on you', working: 'Working', idle: 'Idle', resolved: 'Done' };
 
   let handlers = {};
-  let aboutClosedAt = 0;
+  let panelClosedAt = 0;
+  let boardReturn = null;
   let toastTimer = null;
   let cardDocked = false;
 
@@ -27,27 +29,33 @@
     $('meeting-btn').addEventListener('click', () => handlers.onMeeting && handlers.onMeeting());
     $('end-meeting').addEventListener('click', () => handlers.onMeeting && handlers.onMeeting());
     $('waiting-btn').addEventListener('click', () => handlers.onWaiting && handlers.onWaiting());
+    $('board-btn').addEventListener('click', showBoard);
+    $('board-close').addEventListener('click', hideBoard);
+    $('board').addEventListener('click', (e) => { if (e.target === $('board')) hideBoard(); });
     $('door-btn').addEventListener('click', () => handlers.onDoor && handlers.onDoor());
     $('about').addEventListener('click', (e) => { if (e.target === $('about')) hideAbout(); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !$('about').hidden) { e.preventDefault(); hideAbout(); }
+      else if (e.key === 'Escape' && !$('board').hidden) { e.preventDefault(); hideBoard(); }
     });
   }
 
   // ---------- help panel ----------
   function showAbout() {
     $('about').hidden = false;
-    $('about-close').focus();
+    document.querySelector('.about-panel').scrollTop = 0;
+    $('about-close').focus({ preventScroll: true });
   }
   function hideAbout() {
     $('about').hidden = true;
-    aboutClosedAt = Date.now();
+    panelClosedAt = Date.now();
     try { localStorage.setItem('judia-village-seen', '1'); } catch (e) { /* storage blocked: fine */ }
     handlers.onAboutClose && handlers.onAboutClose();
   }
-  function aboutOpen() { return !$('about').hidden; }
-  // so the Esc that closes the help panel doesn't also walk Amber out of a room
-  function aboutJustClosed() { return Date.now() - aboutClosedAt < 250; }
+  // the help panel or the notice board covers the village: the game pauses its keys
+  function panelOpen() { return !$('about').hidden || !$('board').hidden; }
+  // so the Esc that closes a panel doesn't also walk Amber out of a room
+  function panelJustClosed() { return Date.now() - panelClosedAt < 250; }
   function firstVisit() {
     try { return !localStorage.getItem('judia-village-seen'); } catch (e) { return true; }
   }
@@ -64,8 +72,13 @@
     const pill = $('card-status');
     pill.className = 'status-pill status-' + v.status;
     pill.textContent = STATUS_TEXT[v.status](v) + (v.statusNote ? ' (' + v.statusNote + ')' : '');
+    $('card-thread').textContent = v.thread || '';
+    $('card-thread').hidden = !v.thread;
     $('card-doing').textContent = v.doing || 'Nothing written yet.';
+    fillThreads($('card-more'), v.more || [], false);
+    $('card-more-label').hidden = !(v.more && v.more.length);
     const link = $('card-link');
+    $('card-link-text').textContent = v.linkLabel || 'Open link';
     if (v.link) {
       link.href = v.link;
       link.hidden = false;
@@ -76,8 +89,11 @@
     } else {
       link.hidden = true;
       $('card-nolink').hidden = false;
+      $('card-nolink').textContent = v.live ? 'No link to this thread yet.' : 'No link yet. Add one in village.json.';
     }
-    $('card-updated').textContent = v.updated || 'date not set';
+    $('card-foot').textContent = v.live
+      ? 'Kept up to date by the Chief of Staff. Updated ' + (v.updated || 'just now') + '.'
+      : 'Typed by hand in village.json, updated ' + (v.updated || 'date not set') + '.';
     drawPortrait(v.portrait);
     card.hidden = false;
     card.dataset.id = v.id;
@@ -153,13 +169,100 @@
     $('meeting-banner').hidden = !active;
   }
 
+  // ---------- threads: on a talk card, and on the notice board ----------
+  // Everything here comes from the Chief's notes, so it is set as plain
+  // text, never as page code.
+  function threadRow(t, full) {
+    const li = document.createElement('li');
+    li.className = 'thread thread-' + t.state;
+    const head = document.createElement('div');
+    head.className = 'thread-head';
+    const title = document.createElement('span');
+    title.className = 'thread-title';
+    title.textContent = t.title;
+    const state = document.createElement('span');
+    state.className = 'thread-state';
+    state.textContent = STATE_TEXT[t.state] + (t.progress ? ' \u00b7 ' + t.progress : '');
+    head.append(title, state);
+    li.append(head);
+    if (full && t.line) {
+      const line = document.createElement('p');
+      line.className = 'thread-line';
+      line.textContent = t.line;
+      li.append(line);
+    }
+    const foot = document.createElement('div');
+    foot.className = 'thread-foot';
+    if (full && t.stray) {
+      const note = document.createElement('span');
+      note.textContent = 'Marked for \u201c' + t.stray + '\u201d, who isn\u2019t a villager.';
+      foot.append(note);
+    }
+    if (t.link) {
+      const a = document.createElement('a');
+      a.href = t.link; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.className = 'thread-link';
+      a.textContent = t.ownLink ? 'Open thread' : 'Open project';
+      foot.append(a);
+    }
+    if (foot.childNodes.length) li.append(foot);
+    return li;
+  }
+  function fillThreads(list, threads, full) {
+    list.replaceChildren(...threads.map((t) => threadRow(t, full)));
+    list.hidden = !threads.length;
+  }
+
+  // The notice board: threads in the project that belong to no villager.
+  // null hides the button (no notes from the Chief yet).
+  function setBoard(threads) {
+    const btn = $('board-btn');
+    btn.hidden = !threads;
+    if (!threads) { if (!$('board').hidden) hideBoard(); return; }
+    $('board-count').textContent = threads.length;
+    btn.classList.toggle('has-waiting', threads.some((t) => t.state === 'waiting'));
+    btn.setAttribute('aria-label', 'Notice board, ' + threads.length + (threads.length === 1 ? ' thread' : ' threads'));
+    ['waiting', 'working', 'idle'].forEach((state) => {
+      const these = threads.filter((t) => t.state === state);
+      fillThreads($('board-' + state), these, true);
+      $('board-' + state + '-group').hidden = !these.length;
+    });
+    $('board-empty').hidden = threads.length > 0;
+  }
+  function showBoard() {
+    boardReturn = document.activeElement;
+    $('board').hidden = false;
+    $('board-close').focus();
+  }
+  function hideBoard() {
+    $('board').hidden = true;
+    panelClosedAt = Date.now();
+    if (boardReturn && boardReturn.focus) boardReturn.focus();
+  }
+
+  // Where the statuses come from, for the title card:
+  // 'chief' (his notes), 'pending' (none yet) or 'file' (village.json).
+  function setSource(mode, updated) {
+    const tag = { chief: 'Version 2', pending: 'Backup', file: 'Backup' }[mode];
+    const words = {
+      chief: 'Kept up to date by the Chief of Staff.',
+      pending: 'Waiting for the Chief of Staff\u2019s first update. Showing village.json for now.',
+      file: 'Showing village.json. Open the village from its claude.ai link for the Chief\u2019s updates.'
+    }[mode];
+    $('source-tag').textContent = tag;
+    $('source-tag').classList.toggle('live', mode === 'chief');
+    $('source-text').textContent = words;
+    setUpdated(updated);
+  }
+
   // ---------- small bits ----------
-  function setWaiting(n) {
+  function setWaiting(n, threads) {
     const b = $('waiting-btn');
     b.hidden = false;
     b.classList.toggle('none', n === 0);
+    const noun = threads ? ['thread is', 'threads are'] : ['villager is', 'villagers are'];
     $('waiting-text').textContent = n === 0 ? 'No one is waiting on you'
-      : n === 1 ? '1 villager is waiting on you' : n + ' villagers are waiting on you';
+      : n === 1 ? '1 ' + noun[0] + ' waiting on you' : n + ' ' + noun[1] + ' waiting on you';
   }
   function setHint(text) {
     const h = $('hint');
@@ -191,8 +294,8 @@
   }
 
   window.VillageUI = {
-    init, showAbout, hideAbout, aboutOpen, aboutJustClosed, firstVisit, placeDoorButton,
-    showCard, hideCard, cardOpen, placeCard,
+    init, showAbout, hideAbout, panelOpen, panelJustClosed, firstVisit, placeDoorButton,
+    showCard, hideCard, cardOpen, placeCard, setBoard, showBoard, hideBoard, setSource,
     placeMeetingButton, setMeeting, setWaiting, setHint, setUpdated, toast, legendArt
   };
 })();

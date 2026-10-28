@@ -122,6 +122,34 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .waiting-chip.none { background: var(--cream); cursor: default; }
 .waiting-chip.none .bang { color: var(--ink-soft); }
+.hud-right { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/* ---------- notice board button ---------- */
+.board-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14.5px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+.board-count {
+  display: grid;
+  place-items: center;
+  min-width: 24px; height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--mauve-soft);
+  font-weight: 700;
+  font-size: 13px;
+}
+.board-btn.has-waiting .board-count { background: var(--mauve); }
+.v1-tag.live { background: var(--ink); color: var(--cream); }
 
 /* ---------- hint ---------- */
 .hint {
@@ -325,6 +353,26 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-transform: uppercase;
 }
 .doing { margin: 0; font-size: 16px; line-height: 1.45; }
+.card-thread { margin: 0 0 2px; font-weight: 600; font-size: 15px; line-height: 1.35; }
+
+/* ---------- thread lists (talk card and notice board) ---------- */
+.threads { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.thread {
+  padding: 10px 12px;
+  border: 1.5px solid rgba(43, 33, 41, 0.3);
+  border-radius: 12px;
+  background: #FFFDF7;
+}
+.thread-waiting { border-color: var(--plum); background: var(--mauve-soft); }
+.thread-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
+.thread-title { font-weight: 600; font-size: 15px; line-height: 1.35; }
+.thread-state { color: var(--ink-soft); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.thread-waiting .thread-state { color: var(--plum); }
+.thread-line { margin: 4px 0 0; font-size: 14.5px; line-height: 1.45; }
+.thread-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 6px; color: var(--ink-soft); font-size: 13px; }
+.thread-link { margin-left: auto; color: var(--plum); font-weight: 600; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.threads.compact .thread { padding: 7px 10px; }
+.threads.compact .thread-foot { margin-top: 2px; }
 .card-link {
   display: inline-flex;
   align-items: center;
@@ -387,7 +435,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .legend strong { display: block; font-size: 15.5px; }
 .legend span { color: var(--ink-soft); font-size: 14.5px; line-height: 1.4; }
-.not-live {
+.source-note {
   margin: 0 0 16px;
   padding: 12px 14px;
   border: 1.5px dashed var(--plum);
@@ -396,7 +444,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-size: 14.5px;
   line-height: 1.5;
 }
-.not-live strong { display: block; margin-bottom: 2px; }
+.source-note strong { display: block; margin-bottom: 2px; }
+
+/* ---------- notice board panel ---------- */
+.board-panel { position: relative; }
+.board-panel h2 { padding-right: 36px; }
+.board-group { margin: 0 0 16px; }
+.board-group h3 {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.board-empty { margin: 0 0 8px; color: var(--ink-soft); font-size: 15px; }
 .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 10px; }
 .controls h3 {
   margin: 0 0 2px;
@@ -445,7 +507,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .title-card { max-width: none; width: 100%; padding: 10px 14px; }
   .title-card h1 { font-size: 20px; }
   .title-updated { display: none; }
-  .waiting-chip { font-size: 14px; }
+  .waiting-chip, .board-btn { font-size: 14px; }
   .hint { font-size: 13.5px; }
   .controls { grid-template-columns: 1fr; }
   .about-panel { padding: 20px 18px 18px; }
