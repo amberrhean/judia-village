@@ -1,6 +1,20 @@
 {
   "_how_to_edit": "Change the words between quotes, then save. status must be one of: working, resting, waiting. working = goes inside its house. resting = lingers in its yard. waiting = waiting on Amber, shows a mauve ! over its head. link = the web address the card opens. Version 1 is not connected to Claude or any API: this file is the only source of statuses.",
   "updated": "Oct 28, 2026",
+  "amber": {
+    "_how_to_edit": "Change Amber's look here any time. hairStyle can be: locs-ponytail, locs, centerbob, afro, braids, braid, puffs, bun, bob, twists, straight, wavy, waves, cornrows. Colors are hex codes like #1E1719. Set hairEndsColor to a second color to fade the ends (or match hairColor for one color). glasses, hoops, cross and sneakers can be true or false.",
+    "hairStyle": "locs-ponytail",
+    "hairColor": "#1E1719",
+    "hairEndsColor": "#1E1719",
+    "hairTieColor": "#C99CBB",
+    "jacketColor": "#D9A12E",
+    "topColor": "#5A3A2A",
+    "pantsColor": "#2F2A30",
+    "glasses": true,
+    "hoops": true,
+    "cross": true,
+    "sneakers": true
+  },
   "villagers": {
     "chief-of-staff": {
       "name": "Chief of Staff",

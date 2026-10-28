@@ -38,7 +38,7 @@ Half the village is Black and half is from other cultures, women and men.
 | Records Keeper | East Asian man, straight black hair, gold glasses, mauve sweater vest |
 | Designer Assistant | Asian woman, black bob with bangs, clay overalls, pencil |
 | Researcher | White woman, auburn side braid, freckles, sage dress, book |
-| Amber | Black woman, warm brown skin, straight center-part hair to the shoulders fading from dark roots to burgundy, dark half-rim glasses, silver hoops, a small silver cross, mustard blazer over a brown top, dark pants, white crew socks, red, black and white high-top sneakers |
+| Amber | Black woman, warm brown skin, black locs in a high ponytail with a soft mauve tie, dark half-rim glasses, silver hoops, a small silver cross, mustard blazer over a brown top, dark pants, white crew socks, red, black and white high-top sneakers. Amber can restyle her character any time (see below). |
 
 ## How to play
 
@@ -84,6 +84,25 @@ Rules that keep the file working:
 - `name` is what shows on the name tag, so you can give villagers real
   names later.
 - `updated` is plain text. Write any date you like.
+
+## Changing Amber's look
+
+Amber's character can change whenever her look does. In `village.json`,
+the `amber` section near the top holds her hairstyle and colors. Edit it
+the same way as a status (steps above):
+
+- `hairStyle`: one of `locs-ponytail`, `locs`, `centerbob` (straight, center
+  part, to the shoulders), `afro`, `braids`, `braid`, `puffs`, `bun`, `bob`,
+  `twists`, `straight`, `wavy`, `waves`, `cornrows`.
+- `hairColor` and `hairEndsColor`: hex codes like `#1E1719`. Make them
+  different to fade the ends to a second color (for example burgundy
+  `#7C2A3E`), or the same for one color.
+- `hairTieColor`, `jacketColor`, `topColor`, `pantsColor`: hex codes.
+- `glasses`, `hoops`, `cross`, `sneakers`: `true` to show, `false` to hide.
+
+For a style that isn't on the list, ask Claude to draw it. Once real art is
+in `art/characters/amber.png`, the game uses that file instead of these
+settings, so a new look would mean a new art sheet.
 
 ## Swapping in real art
 

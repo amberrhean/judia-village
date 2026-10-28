@@ -53,6 +53,23 @@
     }
   }
 
+  // Amber can restyle her character any time in village.json ("amber" section).
+  function amberLook(base, custom) {
+    const look = Object.assign({}, base);
+    if (!custom || typeof custom !== 'object') return look;
+    const color = (v) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : null);
+    const style = String(custom.hairStyle || '').trim().toLowerCase();
+    if (style) {
+      if (P.hairStyles.includes(style)) look.hairStyle = style;
+      else console.warn('village.json: hairStyle "' + style + '" is not one of: ' + P.hairStyles.join(', '));
+    }
+    const fields = { hairColor: 'hair', hairEndsColor: 'hairTip', hairTieColor: 'accent', jacketColor: 'top', topColor: 'inner', pantsColor: 'bottom' };
+    Object.keys(fields).forEach((k) => { const c = color(custom[k]); if (c) look[fields[k]] = c; });
+    if (color(custom.hairColor) && !color(custom.hairEndsColor)) look.hairTip = look.hair;
+    ['glasses', 'hoops', 'cross', 'sneakers'].forEach((k) => { if (custom[k] === false) delete look[k]; });
+    return look;
+  }
+
   // ---------- small helpers ----------
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -395,7 +412,7 @@
         villager.info.portrait = this.portraitOf(look);
         this.villagers.push(villager);
       });
-      const playerLook = this.personLook(S.player.id, S.player.look);
+      const playerLook = this.personLook(S.player.id, amberLook(S.player.look, this.village.amber));
       this.player = new Person(this, playerLook, S.playerStart.x, S.playerStart.y,
         { text: 'Amber', fill: 0xA9779E, stroke: 0x2B2129, color: '#2B2129' });
       this.player.sync();

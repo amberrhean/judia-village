@@ -104,12 +104,13 @@ window.VILLAGE_SETTINGS = {
               top: '#5A4E58', sleeves: '#F3E9D8', inner: '#F3E9D8', bottom: '#3D3139', legs: 'pants', item: 'briefcase' } }
   ],
 
-  // Amber: straight center-part hair fading from dark roots to burgundy,
-  // dark half-rim glasses, silver hoops, a small silver cross, mustard
-  // blazer over a brown top, white crew socks and red high-top sneakers.
+  // Amber: black locs in a high ponytail, dark half-rim glasses, silver
+  // hoops, a small silver cross, mustard blazer over a brown top, white
+  // crew socks and red high-top sneakers. Amber can change her hair and
+  // outfit colors any time in village.json (the "amber" section).
   player: {
     id: 'amber',
-    look: { skin: '#87553A', hair: '#2A1A20', hairTip: '#7C2A3E', hairStyle: 'centerbob',
+    look: { skin: '#87553A', hair: '#1E1719', hairTip: '#1E1719', hairStyle: 'locs-ponytail', accent: '#C99CBB',
             glasses: '#33293A', glassesStyle: 'halfrim', hoops: '#DCD6DF', cross: '#E8E4EC',
             top: '#D9A12E', inner: '#5A3A2A', openJacket: true, bottom: '#2F2A30', legs: 'pants',
             socks: '#F6F1EC', sneakers: true }

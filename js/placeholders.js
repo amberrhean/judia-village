@@ -426,6 +426,40 @@
         if (dir === 'left') { p.rect(9, 10, 10, 10, C.hair); p.rect(17, 10, 22, 15, T); }
       }
     },
+    // locs pulled back into a high ponytail
+    'locs-ponytail': {
+      behind(p, C, dir) {
+        const T = tex.locs(C);
+        if (dir === 'left') p.rect(20, 17, 24, 25, T);
+      },
+      front(p, C, dir) {
+        const T = tex.locs(C);
+        const tie = C.accent;
+        if (dir === 'down') {
+          dome(p, 9, 22, 6, 9, T);
+          p.rect(9, 10, 9, 11, T); p.rect(22, 10, 22, 11, T);
+          p.ellipse(15.5, 4.6, 3.6, 2.4, T);
+          p.rect(14, 6, 17, 6, tie);
+          // the ponytail swings out past the right side of the head
+          p.rect(20, 3, 22, 4, T); p.rect(22, 4, 24, 6, T); p.rect(23, 6, 25, 17, T);
+          p.clear(23, 17); p.clear(25, 17);
+        } else if (dir === 'left') {
+          const swept = (x, y) => (y % 3 === 0 ? shade(C.hair, 0.14) : C.hair);
+          dome(p, 9, 22, 6, 9, swept);
+          p.rect(15, 10, 22, 18, swept);
+          p.rect(17, 19, 22, 19, C.hair);
+          p.rect(19, 4, 22, 6, T); p.rect(20, 7, 25, 16, T);
+          p.rect(19, 6, 21, 7, tie);
+          p.clear(20, 16); p.clear(25, 16);
+        } else {
+          dome(p, 9, 22, 6, 18, T);
+          p.rect(13, 5, 18, 7, T);
+          p.rect(13, 8, 18, 8, tie);
+          p.rect(13, 9, 18, 25, (x, y) => (x % 2 ? C.hairLight : C.hair));
+          p.clear(13, 25); p.clear(16, 25);
+        }
+      }
+    },
     // straight, center part, to the shoulders; dark roots fading to hairTip
     centerbob: {
       behind() {},
@@ -1183,6 +1217,7 @@
   }
 
   window.Placeholders = {
+    hairStyles: Object.keys(HAIR),
     characterSheet, building, fountain, tree, lamp, bellPost, exclaim, lantern, ground,
     // exposed for the art guide pages
     _Pix: Pix
