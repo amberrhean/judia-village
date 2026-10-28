@@ -27,7 +27,6 @@ One document per thread, in collection `threads`, with the thread's id as
   "state": "waiting",
   "line": "one short plain sentence: what's happening, or what Amber needs to do",
   "progress": "5/8",
-  "link": "https://...",
   "updated": "2026-10-28T16:12:00-07:00"
 }
 ```
@@ -35,8 +34,10 @@ One document per thread, in collection `threads`, with the thread's id as
 - `villager`: one of the ids below, or `null`.
 - `state`: `waiting`, `working`, `idle` or `resolved`.
 - `progress`: optional, only when the thread shows one.
-- `link`: optional. Only a real web address that opens that thread; don't
-  guess one. Without it, the village opens the project.
+- `link`: leave it out. Amber checked on Oct 28: a project link with a
+  thread id on the end doesn't open the thread, and the village ignores
+  those. Cards use the villager's own link from village.json, or the
+  project, instead.
 - `updated`: when this thread's state last changed.
 
 Plus one document in collection `meta`, `doc_id` `latest`:

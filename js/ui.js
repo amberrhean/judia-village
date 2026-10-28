@@ -61,6 +61,12 @@
   }
 
   // ---------- talk card ----------
+  // Name the link by where it goes.
+  function linkLabel(url) {
+    if (/claude\.ai\/artifact\//.test(url)) return 'Open their work';
+    if (/claude\.ai\/code\/project\//.test(url)) return 'Open project';
+    return 'Open link';
+  }
   function showCard(v) {
     const card = $('card');
     $('card-name').textContent = v.name;
@@ -80,7 +86,7 @@
     fillThreads($('card-more'), v.more || [], false);
     $('card-more-label').hidden = !(v.more && v.more.length);
     const link = $('card-link');
-    $('card-link-text').textContent = v.linkLabel || 'Open link';
+    $('card-link-text').textContent = v.linkLabel || linkLabel(v.link || '');
     if (v.link) {
       link.href = v.link;
       link.hidden = false;

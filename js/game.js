@@ -719,7 +719,7 @@
           info = Object.assign({}, base, {
             status: STATE_TO_STATUS[top.state], statusNote: top.progress, thread: top.title,
             doing: top.line || top.title, link: top.ownLink ? top.link : base.link || top.link,
-            linkLabel: top.ownLink ? 'Open thread' : 'Open link',
+            linkLabel: top.ownLink ? 'Open thread' : '',
             updated: top.updated ? formatTime(top.updated) : when, more: open.slice(1), live: true
           });
         } else {

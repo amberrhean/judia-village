@@ -14,7 +14,8 @@
 //   state     waiting, working, idle or resolved
 //   line      one short sentence on what's happening
 //   progress  optional, like "5/8"
-//   link      optional web address that opens the thread
+//   link      optional web address that opens the thread (usually left out:
+//             see BROKEN_THREAD_LINK below)
 //   updated   when this changed, like "2026-10-28T16:12:00-07:00"
 // and one more note, meta/latest, with "checked": when the Chief last looked.
 // meta/instructions holds the Chief's standing instructions (the same as
@@ -22,6 +23,11 @@
 // =============================================================
 
 (function () {
+  // Amber checked on Oct 28, 2026: a project link with a thread id on the
+  // end (claude.ai/code/project/<project>/cmsg_...) doesn't open the
+  // thread. The village ignores those, and cards fall back to the link
+  // in village.json, or the project.
+  const BROKEN_THREAD_LINK = /claude\.ai\/code\/project\/[^/?#]+\/cmsg_/i;
   const text = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 
   function readState(raw) {
@@ -45,7 +51,7 @@
       state: readState(d.state),
       line: text(d.line, 280),
       progress: text(d.progress, 16),
-      link: text(d.link, 600),
+      link: BROKEN_THREAD_LINK.test(String(d.link || '')) ? '' : text(d.link, 600),
       updated: readTime(d.updated)
     };
   }
