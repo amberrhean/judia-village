@@ -73,10 +73,10 @@ chip counts every thread waiting on Amber; tapping it steps through them.
 **Going inside:** walk up to a house door and press **E** (or tap the door
 on a phone). The screen fades and you're inside, walking with the same
 controls. Walk back out the door, or press **Esc**, to step outside in
-front of the same door. The **Workshop** is open now; the other seven
-rooms come next. Each room is drawn so a person is 1/12 of the room's
-height, and whoever works there stands at their workstation when the
-village has them working, and is out in the yard when it doesn't.
+front of the same door. The **Workshop** is open now, painted in the same
+style as the village; the other seven rooms come next. Whoever works there
+stands at their workstation when the village has them working, and is out
+in the yard when it doesn't.
 
 **Meetings:** ring the bell next to the Town Hall (or press **Call
 meeting**) and everyone gathers around the fountain. Press it again to send

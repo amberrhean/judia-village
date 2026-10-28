@@ -21,12 +21,17 @@
     character: (id) => 'art/characters/' + id + '.png',
     portrait: (id) => 'art/portraits/' + id + '.png',
     building: (id) => 'art/buildings/' + id + '.png',
+    room: (id) => 'art/rooms/' + id + '.webp',
+    openPlot: 'art/props/open-plot.png',
     fountain: 'art/props/fountain.png',
     prop: (name) => 'art/props/' + name + '.png',
     ground: 'art/map/ground.png'
   };
   // How wide each kind of prop art shows, in village pixels.
   const PROP_WIDTH = { 'tree-green': 112, 'tree-blossom': 112, 'tree-small': 72, lamp: 26, 'bell-post': 36, shrub: 48 };
+  // Open plots and the cottage a new villager moves into (art/buildings/cottage.png
+  // unless their house has its own picture). The cottage's door is left of middle.
+  const PLOT_ART_WIDTH = 204, COTTAGE = { artWidth: 210, artDoor: 0.335 };
   const CHARACTER_CELL = 72; // how tall one 128 x 128 cell of real character art shows, in village pixels
   const TALK_RANGE = 84;
   const CELL = 16;
@@ -451,7 +456,9 @@
         this.load.image('art-portrait-' + h.id, ART.portrait(slugOf(h.id)));
         if (h.plot != null) this.load.image('art-plot-' + (h.plot + 1), ART.building(slugOf(h.raw.house || h.id + '-house')));
       });
-      Object.keys(ROOMS).forEach((id) => this.load.image('art-room-' + id, 'art/rooms/' + id + '.png'));
+      this.load.image('art-cottage', ART.building('cottage'));
+      this.load.image('art-open-plot', ART.openPlot);
+      // room pictures load the first time Amber walks into each house (see enterRoom)
       this.load.image('art-fountain', ART.fountain);
       Object.keys(PROP_WIDTH).forEach((name) => this.load.image('art-' + name, ART.prop(name)));
       this.load.image('art-ground', ART.ground);
@@ -574,9 +581,10 @@
         const h = this.roster.plots[i];
         if (!h) { this.makeOpenPlot(pl, i); return; }
         h.houseKey = 'plot-' + (i + 1);
+        const own = this.has('art-plot-' + (i + 1));
         this.makeHouse(
-          { id: h.houseKey, name: String(h.raw.house || titleCase(h.id) + ' House'), x: pl.x, y: pl.y, w: S.plotSize.w, h: S.plotSize.h, yard: pl.yard },
-          { artKey: 'art-plot-' + (i + 1), drawing: P.cottage(h.id), retired: retiredIn(h.raw) });
+          Object.assign({ id: h.houseKey, name: String(h.raw.house || titleCase(h.id) + ' House'), x: pl.x, y: pl.y, w: S.plotSize.w, h: S.plotSize.h, yard: pl.yard }, own ? {} : COTTAGE),
+          { artKey: own ? 'art-plot-' + (i + 1) : 'art-cottage', drawing: P.cottage(h.id), retired: retiredIn(h.raw) });
       });
 
       // ----- trees, lamps, bell, shrubs -----
@@ -835,8 +843,9 @@
         footprint = { type: 'ellipse', x: b.x, y: bottom - dh * 0.22, rx: dw * 0.44, ry: Math.max(12, dh * 0.22 - 10) };
         this.add.image(b.x, bottom - dh * 0.2, 'shadow').setDisplaySize(dw * 1.06, dh * 0.4 + 18).setDepth(-4000);
         // when someone is working inside, the door glows warm
-        glow = this.add.image(b.x, bottom - dh * 0.13, 'glow').setBlendMode(Phaser.BlendModes.ADD).setScale(1.5).setDepth(b.y + 0.6).setVisible(false);
-        b = Object.assign({}, b, { w: dw, h: Math.round(dh - 15) });
+        const doorX = b.x + ((b.artDoor || 0.5) - 0.5) * dw;
+        glow = this.add.image(doorX, bottom - dh * 0.13, 'glow').setBlendMode(Phaser.BlendModes.ADD).setScale(1.5).setDepth(b.y + 0.6).setVisible(false);
+        b = Object.assign({}, b, { w: dw, h: Math.round(dh - 15), doorX });
       } else {
         const sx = b.w / ph.frameWidth; // village pixels per drawing pixel
         const left = b.x - b.w / 2, top = b.y - b.h;
@@ -854,7 +863,7 @@
       if (!REDUCED) this.tweens.add({ targets: glow, alpha: { from: 0.6, to: 1 }, duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       const left = b.x - b.w / 2, top = b.y - b.h;
 
-      const doorX = art ? b.x : b.doorX;
+      const doorX = b.doorX;
       const yardLeft = b.yard === 'left';
       const house = {
         id: b.id, name: b.name, b, sprite, art,
@@ -883,6 +892,18 @@
 
     // An open plot waiting for a new villager.
     makeOpenPlot(pl, i) {
+      if (this.has('art-open-plot')) {
+        // a paved, hedged plot with a blank sign, waiting for a new neighbor
+        const img = this.textures.get('art-open-plot').getSourceImage();
+        const dw = PLOT_ART_WIDTH, dh = img.height * dw / img.width, bottom = pl.y + 15;
+        this.add.image(pl.x, bottom - dh * 0.2, 'shadow').setDisplaySize(dw * 1.04, dh * 0.42).setDepth(-4000);
+        this.add.image(pl.x, bottom, 'art-open-plot').setOrigin(0.5, 1).setScale(dw / img.width).setDepth(pl.y);
+        this.blockers.push({ type: 'rect', x0: pl.x - dw * 0.47, x1: pl.x + dw * 0.47, y0: bottom - dh * 0.68, y1: bottom - 8 });
+        const tag = this.makeTag('Open plot ' + (i + 1), { fill: 0xEDE5EA, stroke: 0x2B2129, color: '#2B2129', serif: true });
+        tag.setPosition(pl.x, bottom - dh - 4).setDepth(19000);
+        this.plotSpots.push({ x0: pl.x - dw / 2, x1: pl.x + dw / 2, y0: bottom - dh, y1: bottom + 10, n: i + 1 });
+        return;
+      }
       const o = P.openPlot();
       if (!this.textures.exists('ph-plot')) this.addSheet('ph-plot', o.canvas, o.frameWidth, o.frameHeight, 1, 1, true);
       this.add.image(pl.x, pl.y, 'ph-plot').setOrigin(0.5, 1).setScale(2).setDepth(-5000);
@@ -1099,10 +1120,11 @@
     // side of the village map, where the village camera never looks.
     getRoom(house) {
       if (this.rooms[house.id]) return this.rooms[house.id];
-      const def = ROOMS[house.id];
+      const artKey = 'art-room-' + house.id;
+      // a painted room brings its own layout (where to walk, where things are)
+      const def = this.has(artKey) ? Object.assign({}, ROOMS[house.id], ROOMS[house.id].art) : ROOMS[house.id];
       const n = Object.keys(this.rooms).length;
       const ox = S.world.width + 600 + n * (def.w + 600), oy = 0;
-      const artKey = 'art-room-' + house.id;
       if (this.has(artKey)) {
         const img = this.textures.get(artKey).getSourceImage();
         this.add.image(ox, oy, artKey).setOrigin(0).setScale(def.w / img.width).setDepth(-9000);
@@ -1128,7 +1150,7 @@
       if (worker) {
         const L = worker.look;
         workerSprite = this.add.sprite(ox + def.worker.x, oy + def.worker.y, L.key, ROW[def.worker.face] * 3 + 1)
-          .setOrigin(0.5, L.originY).setScale(L.scale).setDepth(oy + def.worker.y);
+          .setOrigin(0.5, L.originY).setScale(L.scale * (def.personScale || 1)).setDepth(oy + def.worker.y);
         workerTag = this.makeTag(worker.info.name, { fill: 0xFBF5EA, stroke: 0x2B2129, color: '#2B2129' });
         workerTag.setScale(1 / this.baseZoom).setDepth(20000);
       }
@@ -1162,10 +1184,11 @@
       const p = this.player, cam = this.cameras.main;
       p.path = null; p.stopAnim();
       cam.fadeOut(REDUCED ? 1 : 240, 18, 13, 16);
-      cam.once('camerafadeoutcomplete', () => {
+      cam.once('camerafadeoutcomplete', () => this.loadRoomArt(house.id, () => {
         const R = this.getRoom(house);
         this.room = R;
         p.x = R.ox + R.def.spawn.x; p.y = R.oy + R.def.spawn.y;
+        p.sprite.setScale(p.look.scale * (R.def.personScale || 1));
         p.face('up'); p.sync();
         cam.setBackgroundColor('#1E1719');
         this.applyCameraBounds();
@@ -1173,7 +1196,20 @@
         this.updateRoomWorker(0);
         cam.fadeIn(REDUCED ? 1 : 320, 18, 13, 16);
         this.transitioning = false;
-      });
+      }));
+    }
+
+    // Bigger people inside a painted room take bigger steps.
+    roomPace() { return this.room ? Math.sqrt(this.room.def.personScale || 1) : 1; }
+
+    // Fetch a room's picture the first time it's needed, then carry on.
+    // A missing picture just means the drawn room is used.
+    loadRoomArt(id, then) {
+      const key = 'art-room-' + id;
+      if (this.textures.exists(key) || this.missing.has(key)) { then(); return; }
+      this.load.image(key, ART.room(id));
+      this.load.once('complete', then);
+      this.load.start();
     }
 
     leaveRoom() {
@@ -1185,6 +1221,7 @@
       cam.fadeOut(REDUCED ? 1 : 240, 18, 13, 16);
       cam.once('camerafadeoutcomplete', () => {
         this.room = null;
+        p.sprite.setScale(p.look.scale);
         p.x = house.door.x; p.y = house.door.y + 22;
         p.face('down'); p.sync();
         cam.setBackgroundColor('#9EA368');
@@ -1198,7 +1235,7 @@
     // Tapping inside a room: the worker, the doorway, or the floor.
     roomPointer(wx, wy) {
       const R = this.room, rs = R.workerSprite, p = this.player;
-      if (rs && rs.visible && Math.abs(wx - rs.x) < 30 && wy > rs.y - 74 && wy < rs.y + 10) { this.openCard(R.worker, false); return; }
+      if (rs && rs.visible && Math.abs(wx - rs.x) < rs.displayWidth * 0.3 && wy > rs.y - rs.displayHeight * R.worker.look.originY && wy < rs.y + 10) { this.openCard(R.worker, false); return; }
       this.closeCard();
       const dx = R.ox + R.def.door.x, dy = R.oy + R.def.door.y;
       const target = Math.abs(wx - dx) < 60 && wy > dy - 36 ? [dx, R.oy + R.h - 6] : [wx, wy];
@@ -1296,13 +1333,13 @@
         p.path = null;
         this.pendingEnter = null;
         const len = Math.hypot(mx, my);
-        const step = S.playerSpeed * dt;
+        const step = S.playerSpeed * this.roomPace() * dt;
         const nx = p.x + (mx / len) * step, ny = p.y + (my / len) * step;
         if (A.canStand(nx, p.y)) p.x = nx;
         if (A.canStand(p.x, ny)) p.y = ny;
         p.walkAnim(dirFrom(mx, my, p.facing));
       } else if (p.path) {
-        p.followPath(dt, S.playerSpeed);
+        p.followPath(dt, S.playerSpeed * this.roomPace());
       } else {
         p.stopAnim();
       }

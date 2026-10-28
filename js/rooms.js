@@ -412,7 +412,22 @@
       ],
       worker: { x: 512, y: 382, face: 'down' }, // standing behind the worktable
       door: { x: 512, y: 744 },                  // stepping past here goes back outside
-      spawn: { x: 512, y: 700 }                  // where Amber appears when she walks in
+      spawn: { x: 512, y: 700 },                 // where Amber appears when she walks in
+      // The painted room (art/rooms/workshop.webp) has its own layout:
+      // furniture along the walls, the floor open in the middle.
+      art: {
+        personScale: 1.9, // the painted furniture is big, so people are drawn bigger in here
+        open: [{ x0: 48, y0: 368, x1: 984, y1: 702 }, { x0: 420, y0: 690, x1: 604, y1: 764 }],
+        blockers: [
+          { x0: 40, y0: 360, x1: 270, y1: 705 },   // floor lamp, armchair, side table and plant
+          { x0: 805, y0: 360, x1: 990, y1: 590 },  // clothing rack
+          { x0: 740, y0: 455, x1: 990, y1: 705 },  // fig tree and fabric basket
+          { x0: 384, y0: 362, x1: 476, y1: 396 }   // the Product Designer at the sewing machine
+        ],
+        worker: { x: 430, y: 380, face: 'up' },  // sewing at the workbench
+        door: { x: 512, y: 748 },
+        spawn: { x: 512, y: 690 }
+      }
     }
   };
 })();

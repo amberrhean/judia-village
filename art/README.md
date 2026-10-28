@@ -123,22 +123,37 @@ trees and the fountain are separate and get placed on top. The guide
 `art/templates/map/ground-guide.png` shows where everything lands. This file
 can be a normal PNG (no transparency needed).
 
-The open plots, the little lanterns on drawn houses and the mauve "!"
-stay drawn in code.
+The little lanterns on drawn houses and the mauve "!" stay drawn in code.
+
+## Open plots and new villagers' cottages
+
+| What | File | Shows at |
+| --- | --- | --- |
+| An open plot (paved, hedged, a blank sign) | `art/props/open-plot.png` | 204 wide |
+| The cottage a new villager moves into | `art/buildings/cottage.png` | 210 wide |
+
+Both come from one Magnific sheet, cut out on a transparent background.
+A new villager whose house has its own picture in `art/buildings/`
+(named after the house, like `print-shop.png`) gets that instead of the
+cottage.
 
 ## Rooms inside the houses (optional) → `art/rooms/`
 
 | Room | File name | Size (pixels) |
 | --- | --- | --- |
-| Workshop | `workshop.png` | 2048 × 1536 |
+| Workshop | `workshop.webp` | 2048 × 1536 |
 
-One picture of the whole room, seen from the front and a little above,
-with the doorway at the bottom middle. A person is 1/12 of the room's
-height, so paint the furniture to that scale (a standing person is about
-128 pixels tall at this size). The game keeps its own walls and furniture
-footprints for walking, so keep big pieces where they are in the
-placeholder room. A real room picture replaces the drawn room and its
-furniture.
+One painted picture of the whole room, seen from above and a little in
+front, with the doorway at the bottom middle and the furniture along the
+walls so the middle of the floor is open. Rooms are WebP files (about a
+tenth the size of a PNG, just as sharp) and load the first time Amber
+walks in.
+
+A painted room brings its own layout, written under `art:` for that room
+in `js/rooms.js`: where you can walk, where the furniture is, where the
+worker stands and where the door is. Its `personScale` draws people bigger
+inside to match the painted furniture (1.9 in the Workshop). Without a
+picture, the room drawn in code is used.
 
 ## A shared style paragraph (draft)
 
